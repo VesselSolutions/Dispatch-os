@@ -4,118 +4,348 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Vessel Solutions — Dispatch OS</title>
+<script>try{var t=localStorage.getItem("dos_theme");if(t==="dark")document.documentElement.setAttribute("data-theme","dark");}catch(e){}</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 <style>
-:root{--bg:#0d0f12;--sf:#141720;--card:#1a1e2a;--b:#252a38;--acc:#f0a500;--blue:#3d7fff;--green:#22c55e;--red:#ef4444;--amb:#f59e0b;--pur:#a855f7;--tx:#e8eaf0;--mu:#6b7280;--sub:#9ca3af}
+/* ===== Dispatch OS design system — light by default, dark via [data-theme=dark] ===== */
+:root{
+  --bg:#f5f6f8;--sf:#ffffff;--card:#ffffff;--b:#e4e7ec;--b2:#d0d5dd;--hover:#f2f4f7;--stripe:#fafbfc;
+  --acc:#2563eb;--acc-h:#1d4ed8;--acc-t:rgba(37,99,235,.08);--on-acc:#ffffff;
+  --blue:#2563eb;--green:#15803d;--red:#dc2626;--amb:#b45309;--pur:#7c3aed;
+  --tx:#101828;--sub:#475467;--mu:#667085;
+  --sh-sm:0 1px 2px rgba(16,24,40,.05);--sh:0 1px 3px rgba(16,24,40,.08),0 1px 2px rgba(16,24,40,.04);--sh-lg:0 20px 40px -12px rgba(16,24,40,.25);
+  --r:10px;color-scheme:light;
+}
+:root[data-theme=dark]{
+  --bg:#0b0e14;--sf:#11151c;--card:#151a23;--b:#232a36;--b2:#2f3846;--hover:rgba(255,255,255,.045);--stripe:rgba(255,255,255,.015);
+  --acc:#3b82f6;--acc-h:#60a5fa;--acc-t:rgba(59,130,246,.14);--on-acc:#ffffff;
+  --blue:#60a5fa;--green:#4ade80;--red:#f87171;--amb:#fbbf24;--pur:#a78bfa;
+  --tx:#e7eaf0;--sub:#b3bccb;--mu:#8590a2;
+  --sh-sm:none;--sh:0 1px 2px rgba(0,0,0,.4);--sh-lg:0 24px 48px -12px rgba(0,0,0,.6);color-scheme:dark;
+}
 *{box-sizing:border-box;margin:0;padding:0}
-body{background:var(--bg);color:var(--tx);font-family:Segoe UI,system-ui,sans-serif;min-height:100vh;font-size:13px}
-::-webkit-scrollbar{width:5px;height:5px}::-webkit-scrollbar-thumb{background:var(--b);border-radius:3px}
+body{background:var(--bg);color:var(--tx);font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;min-height:100vh;font-size:13.5px;line-height:1.45;-webkit-font-smoothing:antialiased;font-feature-settings:"cv11","ss01"}
+::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-thumb{background:var(--b2);border-radius:8px;border:2px solid transparent;background-clip:padding-box}
+::selection{background:var(--acc-t)}
+a{color:var(--acc)}
+.ico{width:16px;height:16px;flex-shrink:0;display:inline-block;vertical-align:middle}
+/* layout */
 .app{display:flex;height:100vh;overflow:hidden}
-.sb{width:212px;flex-shrink:0;background:var(--sf);border-right:1px solid var(--b);display:flex;flex-direction:column;transition:transform .25s}
-.sb-logo{padding:16px;border-bottom:1px solid var(--b)}
-.sb-co{font-size:14px;font-weight:700;color:var(--acc)}
-.sb-tag{font-size:9px;color:var(--mu);letter-spacing:1px;text-transform:uppercase;margin-top:2px}
-.sb-user{padding:10px 16px;border-bottom:1px solid var(--b)}
-.sb-nm{font-size:12px;font-weight:700}
-.sb-em{font-size:10px;color:var(--mu);margin-top:1px}
-.sb-role{display:inline-block;padding:1px 7px;border-radius:3px;font-size:9px;font-weight:700;margin-top:4px;text-transform:uppercase;letter-spacing:.5px}
-.r-admin{background:rgba(168,85,247,.15);color:var(--pur)}
-.r-disp{background:rgba(61,127,255,.15);color:var(--blue)}
-.r-sdr{background:rgba(245,158,11,.15);color:var(--amb)}
-.nav{flex:1;overflow-y:auto;padding:8px 0}
-.nsec{font-size:9px;color:var(--mu);font-weight:700;letter-spacing:1px;text-transform:uppercase;padding:10px 16px 3px}
-.ni{display:flex;align-items:center;gap:9px;padding:8px 16px;font-size:12px;color:var(--mu);cursor:pointer;border-left:3px solid transparent;transition:all .12s;position:relative;user-select:none;-webkit-tap-highlight-color:transparent}
-.ni:hover{color:var(--tx);background:rgba(255,255,255,.03)}
-.ni.on{color:var(--acc);border-left-color:var(--acc);background:rgba(240,165,0,.07)}
-.nbadge{position:absolute;right:10px;background:var(--red);color:#fff;border-radius:10px;padding:1px 6px;font-size:9px;font-weight:700}
-.sb-foot{padding:12px 16px;border-top:1px solid var(--b)}
-.lo-btn{width:100%;background:transparent;border:1px solid var(--b);color:var(--mu);border-radius:6px;padding:7px;font-size:11px;cursor:pointer;font-family:inherit}
+.sb{width:244px;flex-shrink:0;background:var(--sf);border-right:1px solid var(--b);display:flex;flex-direction:column;transition:transform .25s}
+.sb-logo{padding:16px 16px 14px;display:flex;align-items:center;gap:10px}
+.logo-mark{width:32px;height:32px;border-radius:9px;background:linear-gradient(135deg,#2563eb,#1e40af);color:#fff;display:flex;align-items:center;justify-content:center;flex-shrink:0;box-shadow:0 2px 6px rgba(37,99,235,.35)}
+.logo-mark .ico{width:18px;height:18px}
+.sb-co{font-size:14px;font-weight:700;color:var(--tx);line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sb-tag{font-size:11px;color:var(--mu);margin-top:1px}
+.sb-user{padding:10px 12px;margin:0 10px 10px;border:1px solid var(--b);border-radius:var(--r);display:flex;align-items:center;gap:10px}
+.avatar{width:32px;height:32px;border-radius:50%;background:var(--acc-t);color:var(--acc);font-weight:700;font-size:12px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.sb-nm{font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sb-em{font-size:11px;color:var(--mu);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sb-role{display:inline-block;padding:1px 7px;border-radius:20px;font-size:10px;font-weight:600;text-transform:capitalize}
+.r-admin{background:rgba(124,58,237,.1);color:var(--pur)}
+.r-disp{background:var(--acc-t);color:var(--acc)}
+.r-sdr{background:rgba(180,83,9,.1);color:var(--amb)}
+.nav{flex:1;overflow-y:auto;padding:4px 10px 10px}
+.nsec{font-size:11px;color:var(--mu);font-weight:600;padding:16px 10px 6px}
+.ni{display:flex;align-items:center;gap:10px;padding:7px 10px;margin:1px 0;font-size:13.5px;font-weight:500;color:var(--sub);cursor:pointer;border-radius:8px;transition:background .12s,color .12s;position:relative;user-select:none;-webkit-tap-highlight-color:transparent}
+.ni .ico{color:var(--mu);width:17px;height:17px}
+.ni:hover{background:var(--hover);color:var(--tx)}
+.ni.on{background:var(--acc-t);color:var(--acc);font-weight:600}
+.ni.on .ico{color:var(--acc)}
+.nbadge{margin-left:auto;background:var(--red);color:#fff;border-radius:10px;padding:0 7px;font-size:10.5px;font-weight:700;line-height:18px}
+.sb-foot{padding:10px;border-top:1px solid var(--b)}
+.sb-actions{display:flex;gap:6px;margin-top:8px}
+.icon-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 10px;border-radius:8px;border:1px solid var(--b);background:var(--sf);color:var(--sub);cursor:pointer;font:inherit;font-size:12.5px;font-weight:500}
+.icon-btn:hover{background:var(--hover);color:var(--tx)}
+.lo-btn{width:100%;display:inline-flex;align-items:center;justify-content:center;gap:6px;background:var(--sf);border:1px solid var(--b);color:var(--sub);border-radius:8px;padding:7px;font-size:12.5px;font-weight:500;cursor:pointer;font-family:inherit}
 .lo-btn:hover{border-color:var(--red);color:var(--red)}
 .main{flex:1;overflow-y:auto;overflow-x:hidden;min-width:0}
-.tb{padding:12px 24px;border-bottom:1px solid var(--b);display:flex;align-items:center;justify-content:space-between;background:var(--sf);position:sticky;top:0;z-index:10;gap:8px;flex-wrap:wrap}
-.pt{font-size:14px;font-weight:600}
-.ps{font-size:11px;color:var(--mu);margin-top:2px}
-.con{padding:20px 24px}
-.mg{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px;margin-bottom:20px}
-.mc{background:var(--card);border:1px solid var(--b);border-radius:10px;padding:14px 16px}
-.ml{font-size:10px;color:var(--mu);text-transform:uppercase;letter-spacing:.7px;margin-bottom:7px}
-.mv{font-size:24px;font-weight:700;line-height:1}
-.msub{font-size:11px;color:var(--mu);margin-top:4px}
+.tb{padding:14px 28px;border-bottom:1px solid var(--b);display:flex;align-items:center;justify-content:space-between;background:var(--sf);position:sticky;top:0;z-index:10;gap:10px;flex-wrap:wrap;min-height:64px}
+.pt{font-size:17px;font-weight:700;letter-spacing:-.2px}
+.ps{font-size:12.5px;color:var(--mu);margin-top:1px}
+.con{padding:24px 28px}
+/* metrics */
+.mg{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px;margin-bottom:22px}
+.mc{background:var(--card);border:1px solid var(--b);border-radius:12px;padding:16px 18px;box-shadow:var(--sh-sm)}
+.ml{font-size:12px;color:var(--mu);font-weight:500;margin-bottom:8px}
+.mv{font-size:26px;font-weight:700;line-height:1;letter-spacing:-.5px}
+.msub{font-size:12px;color:var(--mu);margin-top:6px}
 .cg{color:var(--green)}.ca{color:var(--amb)}.cb{color:var(--blue)}.cp{color:var(--pur)}.cr{color:var(--red)}.cacc{color:var(--acc)}
-.tw{background:var(--card);border:1px solid var(--b);border-radius:10px;overflow:auto;-webkit-overflow-scrolling:touch}
-table{width:100%;border-collapse:collapse;font-size:12px;min-width:380px}
-th{background:var(--sf);padding:9px 12px;text-align:left;font-size:10px;font-weight:600;color:var(--mu);text-transform:uppercase;letter-spacing:.5px;border-bottom:1px solid var(--b);white-space:nowrap;position:sticky;top:0;z-index:1}
-td{padding:9px 12px;border-bottom:1px solid rgba(37,42,56,.5);vertical-align:middle;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* tables */
+.tw{background:var(--card);border:1px solid var(--b);border-radius:12px;overflow:auto;-webkit-overflow-scrolling:touch;box-shadow:var(--sh-sm)}
+table{width:100%;border-collapse:collapse;font-size:13px;min-width:380px}
+th{background:var(--stripe);padding:10px 14px;text-align:left;font-size:11.5px;font-weight:600;color:var(--mu);border-bottom:1px solid var(--b);white-space:nowrap;position:sticky;top:0;z-index:1}
+td{padding:10px 14px;border-bottom:1px solid var(--b);vertical-align:middle;max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 tr:last-child td{border-bottom:none}
-tr:hover td{background:rgba(255,255,255,.015)}
-.bdg{display:inline-block;padding:2px 7px;border-radius:4px;font-size:10px;font-weight:600}
-.bg{background:rgba(34,197,94,.15);color:var(--green)}
-.br{background:rgba(239,68,68,.15);color:var(--red)}
-.ba{background:rgba(245,158,11,.15);color:var(--amb)}
-.bb{background:rgba(61,127,255,.15);color:var(--blue)}
-.bp{background:rgba(168,85,247,.15);color:var(--pur)}
-.bx{background:rgba(107,114,128,.2);color:var(--sub)}
-.btn{padding:7px 13px;border-radius:7px;border:none;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;transition:all .12s;display:inline-flex;align-items:center;gap:5px;white-space:nowrap;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
-.btn-p{background:var(--acc);color:#000}.btn-p:hover{background:#e09500}
-.btn-s{background:var(--b);color:var(--tx)}.btn-s:hover{background:#303548}
-.btn-d{background:rgba(239,68,68,.12);color:var(--red);border:1px solid rgba(239,68,68,.25)}
-.btn-g{background:rgba(34,197,94,.12);color:var(--green);border:1px solid rgba(34,197,94,.25)}
-.btn-sm{padding:4px 9px;font-size:11px}
-.al{padding:9px 14px;border-radius:8px;font-size:12px;margin-bottom:14px;display:flex;align-items:flex-start;gap:8px;line-height:1.5}
-.alw{background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.25);color:var(--amb)}
-.ald{background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.25);color:var(--red)}
-.ali{background:rgba(61,127,255,.08);border:1px solid rgba(61,127,255,.25);color:var(--blue)}
-.als{background:rgba(34,197,94,.08);border:1px solid rgba(34,197,94,.25);color:var(--green)}
+tr:hover td{background:var(--hover)}
+/* badges */
+.bdg{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:20px;font-size:11.5px;font-weight:600}
+.bg{background:rgba(22,163,74,.1);color:var(--green)}
+.br{background:rgba(220,38,38,.1);color:var(--red)}
+.ba{background:rgba(217,119,6,.12);color:var(--amb)}
+.bb{background:var(--acc-t);color:var(--blue)}
+.bp{background:rgba(124,58,237,.1);color:var(--pur)}
+.bx{background:var(--hover);color:var(--sub)}
+/* buttons */
+.btn{padding:8px 14px;border-radius:8px;border:1px solid transparent;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;transition:background .12s,border-color .12s,box-shadow .12s;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;touch-action:manipulation;-webkit-tap-highlight-color:transparent;line-height:1.2}
+.btn{background:var(--sf);color:var(--tx);border-color:var(--b2)}.btn:hover:not(:disabled){background:var(--hover)}
+.btn:disabled{opacity:.55;cursor:not-allowed}
+.btn:focus-visible,.ni:focus-visible,.icon-btn:focus-visible{outline:none;box-shadow:0 0 0 3px var(--acc-t),0 0 0 1px var(--acc)}
+.btn-p{background:var(--acc);color:var(--on-acc);box-shadow:var(--sh-sm)}.btn-p:hover:not(:disabled){background:var(--acc-h)}
+.btn-s{background:var(--sf);color:var(--tx);border-color:var(--b2);box-shadow:var(--sh-sm)}.btn-s:hover:not(:disabled){background:var(--hover)}
+.btn-d{background:var(--sf);color:var(--red);border-color:rgba(220,38,38,.35)}.btn-d:hover:not(:disabled){background:rgba(220,38,38,.06)}
+.btn-g{background:var(--sf);color:var(--green);border-color:rgba(22,163,74,.35)}.btn-g:hover:not(:disabled){background:rgba(22,163,74,.06)}
+.btn-sm{padding:5px 10px;font-size:12px}
+/* ---- polish: every button gives feedback (hover, press, keyboard focus) ---- */
+.btn{text-decoration:none;user-select:none;transition:background .12s,border-color .12s,box-shadow .15s,transform .06s,color .12s}
+.btn .ico{width:15px;height:15px}.btn-sm .ico{width:13px;height:13px}
+.btn:active:not(:disabled),.icon-btn:active,.lo-btn:active,.bell:active,.sb-search:active,.seg button:active,.plan:active{transform:translateY(1px) scale(.985)}
+.btn-p{border-color:var(--acc)}.btn-p:hover:not(:disabled){border-color:var(--acc-h);box-shadow:0 4px 12px -2px rgba(37,99,235,.35)}
+.btn-b{background:var(--acc-t);color:var(--acc);border-color:rgba(37,99,235,.3)}.btn-b:hover:not(:disabled){background:rgba(37,99,235,.14)}
+.btn-danger{background:var(--red);color:#fff;border-color:var(--red)}.btn-danger:hover:not(:disabled){background:#b91c1c;box-shadow:0 4px 12px -2px rgba(220,38,38,.35)}
+.btn-d:hover:not(:disabled),.btn-g:hover:not(:disabled){border-color:currentColor}
+button{font-family:inherit}
+button:focus-visible,a:focus-visible,[role=button]:focus-visible,tr[tabindex]:focus-visible,.seg button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button:not(:disabled){cursor:pointer}
+.link-btn{background:none;border:none;color:var(--acc);font-size:12px;font-weight:600;padding:2px 4px;border-radius:5px;cursor:pointer}.link-btn:hover{background:var(--acc-t)}
+.icon-btn{transition:background .12s,color .12s,transform .06s}
+/* segmented control */
+.seg{display:inline-flex;gap:2px;background:var(--hover);border:1px solid var(--b);border-radius:9px;padding:3px;flex-wrap:wrap}
+.seg button{border:none;background:transparent;color:var(--sub);font-size:12.5px;font-weight:600;padding:6px 12px;border-radius:6px;transition:background .12s,color .12s,box-shadow .12s}
+.seg button:hover{color:var(--tx)}
+.seg button.on{background:var(--card);color:var(--tx);box-shadow:var(--sh)}
+/* clickable rows / cards */
+tr.row-btn{cursor:pointer}tr.row-btn.sel td{background:var(--acc-t)}tr.row-btn.sel td:first-child{box-shadow:inset 3px 0 0 var(--acc)}
+.mc-btn{text-align:left;font:inherit;color:inherit;cursor:pointer;transition:border-color .12s,box-shadow .12s,transform .1s}
+.mc-btn:hover{border-color:var(--b2);box-shadow:var(--sh)}.mc-btn.on{border-color:var(--acc);box-shadow:0 0 0 3px var(--acc-t)}
+.mc[style*="cursor: pointer"]{transition:border-color .12s,box-shadow .12s}.mc[style*="cursor: pointer"]:hover{border-color:var(--b2);box-shadow:var(--sh)}
+.empty{display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px;padding:44px 20px;border:1.5px dashed var(--b2);border-radius:14px;background:var(--card);margin-bottom:16px}
+.empty-t{font-weight:700;font-size:15px}.empty-s{color:var(--mu);max-width:420px;font-size:13px;line-height:1.55}
+.empty-cell{text-align:center!important;padding:30px 16px!important;color:var(--mu);white-space:normal!important;max-width:none!important}
+.split{display:grid;grid-template-columns:1fr;gap:16px;align-items:start}.split.has{grid-template-columns:minmax(0,1fr) 360px}
+.split-l{display:grid;grid-template-columns:minmax(300px,380px) minmax(0,1fr);gap:16px;align-items:start}
+.side-card{position:sticky;top:80px;margin:0}
+.mini-row{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--b);font-size:13px}.mini-row:last-child{border-bottom:none}
+.contact-row{display:flex;gap:6px;flex-wrap:wrap}
+.bar{height:4px;border-radius:4px;background:var(--hover);margin-top:5px;max-width:120px;overflow:hidden}.bar span{display:block;height:100%;background:var(--acc);border-radius:4px}
+.stars{display:inline-flex;gap:1px;color:var(--b2)}.stars .on{color:#f59e0b}.stars .on .ico{fill:#f59e0b}
+.stars button{background:none;border:none;padding:2px;color:var(--b2);border-radius:5px;line-height:0;transition:transform .1s,color .1s}.stars button:hover{transform:scale(1.15);color:#f59e0b}.stars button.on{color:#f59e0b}
+.switch{display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;font-weight:500;color:var(--tx)}
+.switch input{position:absolute;opacity:0;width:0;height:0}
+.switch span::before{content:"";display:inline-block;vertical-align:middle;width:32px;height:18px;border-radius:20px;background:var(--b2);margin-right:8px;transition:background .15s;box-shadow:inset 0 0 0 1px rgba(0,0,0,.04)}
+.switch span{position:relative;display:inline-flex;align-items:center}
+.switch span::after{content:"";position:absolute;left:2px;top:50%;width:14px;height:14px;margin-top:-7px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s}
+.switch input:checked+span::before{background:var(--green)}.switch input:checked+span::after{transform:translateX(14px)}
+.switch input:focus-visible+span::before{box-shadow:0 0 0 3px var(--acc-t),0 0 0 1px var(--acc)}
+.doc-cell{display:flex;align-items:center;gap:8px}.doc-cell .si{width:150px;padding:5px 8px;font-size:12.5px}
+.dot-st{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--green)}.dot-st.expired{background:var(--red);box-shadow:0 0 0 3px rgba(220,38,38,.15)}.dot-st.soon{background:#f59e0b}.dot-st.missing{background:var(--b2)}
+.filterbar{background:var(--sf);border-bottom:1px solid var(--b);padding:10px 28px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+/* onboarding */
+.onb{border-color:rgba(37,99,235,.25);background:linear-gradient(180deg,var(--acc-t),var(--card) 70%)}
+.prog{height:6px;background:var(--hover);border-radius:6px;margin:14px 0;overflow:hidden}.prog span{display:block;height:100%;background:linear-gradient(90deg,#2563eb,#3b82f6);border-radius:6px;transition:width .4s}
+.onb-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
+.onb-it{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--b);border-radius:10px;background:var(--card);font:inherit;color:inherit;transition:border-color .12s,box-shadow .12s}
+.onb-it:hover{border-color:var(--acc);box-shadow:var(--sh)}
+.onb-ck{width:22px;height:22px;border-radius:50%;border:1.5px solid var(--b2);display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:var(--mu);flex-shrink:0}
+.onb-it.done .onb-ck{background:var(--green);border-color:var(--green);color:#fff}.onb-it.done .onb-t{color:var(--mu);text-decoration:line-through}
+.onb-t{display:block;font-weight:600;font-size:13px}.onb-s{display:block;font-size:12px;color:var(--mu);margin-top:1px}
+/* sidebar search + alerts */
+.sb-search{display:flex;align-items:center;gap:8px;margin:0 12px 6px;padding:7px 10px;border:1px solid var(--b);border-radius:8px;background:var(--bg);color:var(--mu);font-size:13px;text-align:left;transition:border-color .12s,background .12s}
+.sb-search:hover{border-color:var(--b2);color:var(--sub)}.sb-search span{flex:1}
+kbd{font:600 10.5px Inter,system-ui,sans-serif;color:var(--mu);background:var(--sf);border:1px solid var(--b);border-bottom-width:2px;border-radius:5px;padding:1px 5px;margin-left:2px}
+.bell-wrap{position:relative}
+.bell{position:relative;width:34px;height:34px;border-radius:9px;border:1px solid var(--b);background:var(--sf);color:var(--sub);display:inline-flex;align-items:center;justify-content:center;transition:background .12s,color .12s,transform .06s}
+.bell:hover,.bell.on{background:var(--hover);color:var(--tx)}
+.bell-dot{position:absolute;top:-5px;right:-5px;min-width:17px;height:17px;padding:0 4px;border-radius:10px;background:var(--acc);color:#fff;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;border:2px solid var(--sf)}.bell-dot.red{background:var(--red)}
+.bell-pop{position:absolute;left:0;top:42px;width:340px;max-width:calc(100vw - 24px);background:var(--card);border:1px solid var(--b);border-radius:12px;box-shadow:var(--sh-lg);z-index:120;overflow:hidden;animation:pop .15s}
+.bell-h{display:flex;justify-content:space-between;align-items:baseline;padding:12px 14px;border-bottom:1px solid var(--b)}
+.bell-it{display:flex;gap:10px;width:100%;padding:11px 14px;border:none;border-bottom:1px solid var(--b);background:none;color:var(--tx);font:inherit;align-items:flex-start;transition:background .1s}.bell-it:last-child{border-bottom:none}.bell-it:hover{background:var(--hover)}
+.bell-ic{width:28px;height:28px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
+.bell-ic.t-red{background:rgba(220,38,38,.1);color:var(--red)}.bell-ic.t-amb{background:rgba(217,119,6,.12);color:var(--amb)}.bell-ic.t-blue{background:var(--acc-t);color:var(--acc)}
+.bell-t{display:block;font-weight:600;font-size:13px}.bell-s{display:block;font-size:12px;color:var(--mu);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bell-empty{display:flex;flex-direction:column;align-items:center;gap:10px;padding:26px 16px;color:var(--mu);font-size:13px;text-align:center}
+/* command palette */
+.cmdk-bg{align-items:flex-start;padding-top:12vh}
+.cmdk{width:100%;max-width:620px;background:var(--card);border:1px solid var(--b);border-radius:14px;box-shadow:var(--sh-lg);overflow:hidden;animation:pop .15s}
+.cmdk-in{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--b);color:var(--mu)}
+.cmdk-in input{border:none;box-shadow:none!important;padding:2px 0;font-size:16px;background:transparent}.cmdk-in input:focus{box-shadow:none}
+.cmdk-list{max-height:min(420px,56vh);overflow-y:auto;padding:6px}
+.cmdk-g{font-size:11px;font-weight:600;color:var(--mu);padding:10px 10px 4px}
+.cmdk-it{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;cursor:pointer}
+.cmdk-it.on{background:var(--acc-t)}.cmdk-it.on .cmdk-ic{color:var(--acc);border-color:rgba(37,99,235,.3)}
+.cmdk-ic{width:28px;height:28px;border-radius:7px;border:1px solid var(--b);display:inline-flex;align-items:center;justify-content:center;color:var(--sub);flex-shrink:0;background:var(--sf)}
+.cmdk-t{font-size:13.5px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cmdk-s{font-size:12px;color:var(--mu);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cmdk-empty{padding:30px;text-align:center;color:var(--mu)}
+.cmdk-foot{display:flex;gap:16px;padding:9px 14px;border-top:1px solid var(--b);font-size:11.5px;color:var(--mu);background:var(--stripe)}
+/* toasts + dialogs */
+.toasts{position:fixed;top:16px;right:16px;z-index:10000;display:flex;flex-direction:column;gap:8px;width:min(380px,calc(100vw - 32px));pointer-events:none}
+.toast{pointer-events:auto;display:flex;align-items:flex-start;gap:10px;padding:12px 12px 12px 14px;background:var(--card);border:1px solid var(--b);border-radius:12px;box-shadow:var(--sh-lg);font-size:13.5px;color:var(--tx);animation:toastin .22s cubic-bezier(.2,.9,.3,1.2);white-space:pre-line;line-height:1.45}
+@keyframes toastin{from{opacity:0;transform:translateY(-8px) scale(.97)}}
+.toast-ic{width:24px;height:24px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
+.t-ok .toast-ic{background:rgba(22,163,74,.12);color:var(--green)}.t-err .toast-ic{background:rgba(220,38,38,.1);color:var(--red)}.t-info .toast-ic{background:var(--acc-t);color:var(--acc)}
+.t-err{border-color:rgba(220,38,38,.3)}
+.toast-msg{flex:1;min-width:0;padding-top:2px;word-break:break-word}
+.toast-x{background:none;border:none;color:var(--mu);padding:3px;border-radius:6px;line-height:0}.toast-x:hover{background:var(--hover);color:var(--tx)}
+.dlg{max-width:440px}
+.dlg-ic{width:40px;height:40px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;background:var(--acc-t);color:var(--acc)}.dlg-ic.danger{background:rgba(220,38,38,.1);color:var(--red)}
+.dlg-t{font-weight:700;font-size:15.5px;line-height:1.35;margin-bottom:4px}
+.dlg-p{color:var(--sub);font-size:13.5px;white-space:pre-line;line-height:1.55}
+.mob-fab{display:none}
+/* daily ops */
+.dot-st.blue{background:var(--acc)}
+.avatar.xs{width:18px;height:18px;font-size:8.5px;display:inline-flex;vertical-align:middle}
+.brief{border-left:3px solid var(--acc);padding:14px 18px}
+.truck-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px}
+.truck{background:var(--card);border:1px solid var(--b);border-radius:12px;padding:14px 14px 12px;box-shadow:var(--sh-sm);display:flex;flex-direction:column;gap:10px;border-top:3px solid var(--b2);transition:box-shadow .15s,border-color .15s}
+.truck:hover{box-shadow:var(--sh)}.truck.open{box-shadow:0 0 0 3px var(--acc-t);border-color:var(--acc)}
+.truck.g-empty{border-top-color:var(--red)}.truck.g-reload{border-top-color:#f59e0b}.truck.g-soon{border-top-color:var(--acc)}.truck.g-covered{border-top-color:var(--green)}.truck.g-off{border-top-color:var(--b2);opacity:.85}
+.truck-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.truck-n{font-weight:700;font-size:14px}.truck-sub{font-size:12px;color:var(--mu);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.own{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:var(--sub);background:var(--hover);border-radius:20px;padding:2px 8px 2px 2px;white-space:nowrap}.own.temp{background:var(--acc-t);color:var(--acc)}
+.truck-h{font-weight:600;font-size:13.5px}.truck-s{font-size:12.5px;color:var(--mu);margin-top:2px}
+.truck-note{display:flex;gap:6px;align-items:flex-start;font-size:12.5px;color:var(--sub);margin-top:6px}.truck-note .ico{margin-top:2px;color:var(--mu)}
+.truck-act{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;padding-top:2px}
+.truck-edit{border-top:1px solid var(--b);padding-top:12px}
+.task-add{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:12px}
+.task-list{background:var(--card);border:1px solid var(--b);border-radius:12px;overflow:hidden;box-shadow:var(--sh-sm)}
+.task{display:flex;align-items:center;gap:12px;padding:11px 14px;border-bottom:1px solid var(--b)}.task:last-child{border-bottom:none}
+.task.hi{box-shadow:inset 3px 0 0 var(--red)}
+.task-ck{width:20px;height:20px;border-radius:6px;border:1.5px solid var(--b2);background:var(--sf);display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;color:#fff;transition:background .12s,border-color .12s}
+.task-ck:hover{border-color:var(--green)}.task.done .task-ck{background:var(--green);border-color:var(--green)}
+.task-t{font-weight:500;font-size:13.5px}.task.done .task-t{text-decoration:line-through;color:var(--mu)}
+.task-m{display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:12px;color:var(--mu);margin-top:3px}.task-m .ico{width:12px;height:12px}
+.team-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px;margin-bottom:18px}
+.team-card{margin:0}
+.team-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:14px 0 12px;padding:10px 0;border-top:1px solid var(--b);border-bottom:1px solid var(--b)}
+.team-stats b{display:block;font-size:18px}.team-stats small{font-size:11px;color:var(--mu)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1px solid var(--b);background:var(--sf);border-radius:20px;padding:3px 10px;font-size:12px;font-weight:600;color:var(--sub);display:inline-flex;align-items:center;gap:5px}
+.chip::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--green)}.chip.g-empty::before{background:var(--red)}.chip.g-reload::before{background:#f59e0b}.chip.g-soon::before{background:var(--acc)}.chip.g-off::before{background:var(--b2)}
+.chip:hover{border-color:var(--b2);color:var(--tx)}
+@media(max-width:768px){.task{flex-wrap:wrap}.truck-grid,.team-grid{grid-template-columns:1fr}}
+@media(max-width:1100px){.split.has{grid-template-columns:1fr}.side-card{position:static}}
+@media(max-width:860px){.split-l{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* alerts */
+.al{padding:10px 14px;border-radius:10px;font-size:13px;margin-bottom:14px;display:flex;align-items:flex-start;gap:8px;line-height:1.5}
+.alw{background:rgba(217,119,6,.08);border:1px solid rgba(217,119,6,.28);color:var(--amb)}
+.ald{background:rgba(220,38,38,.06);border:1px solid rgba(220,38,38,.25);color:var(--red)}
+.ali{background:var(--acc-t);border:1px solid rgba(37,99,235,.25);color:var(--blue)}
+.als{background:rgba(22,163,74,.07);border:1px solid rgba(22,163,74,.25);color:var(--green)}
 .two-col{display:grid;grid-template-columns:1fr 1fr;gap:18px}
 .sh{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:8px}
-.st{font-size:13px;font-weight:600}
-.fg{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.fl{display:flex;flex-direction:column;gap:5px}
+.st{font-size:14.5px;font-weight:650;font-weight:600}
+/* forms */
+.fg{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.fl{display:flex;flex-direction:column;gap:6px}
 .fl.s2{grid-column:span 2}
-.card{background:var(--card);border:1px solid var(--b);border-radius:10px;padding:18px;margin-bottom:14px}
-label{font-size:10px;color:var(--mu);font-weight:600;text-transform:uppercase;letter-spacing:.5px}
-input,select,textarea{background:var(--sf);border:1px solid var(--b);border-radius:7px;padding:8px 11px;font-size:16px;color:var(--tx);font-family:inherit;width:100%;transition:border .12s;-webkit-appearance:none;appearance:none}
-input:focus,select:focus,textarea:focus{outline:none;border-color:var(--acc)}
-select option{background:var(--card)}
-textarea{resize:vertical;min-height:60px;font-size:13px}
-input[type=checkbox]{width:17px;height:17px;accent-color:#22c55e!important;cursor:pointer;flex-shrink:0}
-.sbar{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
-.si{padding:7px 10px;border-radius:7px;border:1px solid var(--b);background:var(--sf);color:var(--tx);font-size:12px;font-family:inherit;-webkit-appearance:none}
-.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:200;display:flex;align-items:center;justify-content:center;padding:14px}
-.modal{background:var(--card);border:1px solid var(--b);border-radius:12px;width:100%;max-width:580px;max-height:90vh;overflow-y:auto;-webkit-overflow-scrolling:touch}
-.mh{padding:14px 18px;border-bottom:1px solid var(--b);display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:var(--card);z-index:1}
-.mb{padding:16px 18px}
-.mf{padding:12px 18px;border-top:1px solid var(--b);display:flex;gap:8px;justify-content:flex-end;position:sticky;bottom:0;background:var(--card)}
-.xbtn{background:none;border:none;color:var(--mu);cursor:pointer;font-size:18px;padding:2px;line-height:1}
-.chat-wrap{display:flex;flex-direction:column;height:calc(100vh - 57px)}
-.chat-msgs{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px;-webkit-overflow-scrolling:touch}
-.cmsg{max-width:78%;padding:9px 13px;border-radius:10px;font-size:12px;line-height:1.55}
-.cmsg.mine{align-self:flex-end;background:rgba(240,165,0,.1);border:1px solid rgba(240,165,0,.2)}
-.cmsg.theirs{align-self:flex-start;background:var(--card);border:1px solid var(--b)}
-.cin{padding:10px 16px;border-top:1px solid var(--b);display:flex;gap:8px;background:var(--sf)}
-.tag{display:inline-block;background:var(--b);color:var(--sub);border-radius:4px;padding:1px 6px;font-size:10px;margin:1px}
-.uzone{border:2px dashed var(--b);border-radius:10px;padding:24px;text-align:center;cursor:pointer;transition:all .2s;position:relative}
-.uzone:hover{border-color:var(--acc);background:rgba(240,165,0,.04)}
+.card{background:var(--card);border:1px solid var(--b);border-radius:12px;padding:20px;margin-bottom:16px;box-shadow:var(--sh-sm)}
+label{font-size:12.5px;color:var(--sub);font-weight:500}
+input,select,textarea{background:var(--sf);border:1px solid var(--b2);border-radius:8px;padding:8px 11px;font-size:16px;color:var(--tx);font-family:inherit;width:100%;transition:border .12s,box-shadow .12s;-webkit-appearance:none;appearance:none;box-shadow:var(--sh-sm)}
+@media(min-width:769px){input,select,textarea{font-size:13.5px}}
+select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23667085' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;padding-right:30px}
+input::placeholder,textarea::placeholder{color:var(--mu);opacity:.8}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px var(--acc-t)}
+input:disabled{opacity:.6}
+select option{background:var(--card);color:var(--tx)}
+textarea{resize:vertical;min-height:64px}
+input[type=checkbox]{width:16px;height:16px;accent-color:var(--acc)!important;cursor:pointer;flex-shrink:0;-webkit-appearance:auto;appearance:auto;box-shadow:none;padding:0}
+input[type=radio]{width:16px;height:16px;-webkit-appearance:auto;appearance:auto;accent-color:var(--acc);box-shadow:none;padding:0}
+.sbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;align-items:center}
+.si{padding:7px 11px;border-radius:8px;border:1px solid var(--b2);background:var(--sf);color:var(--tx);font-size:13px;font-family:inherit;-webkit-appearance:none;box-shadow:var(--sh-sm)}
+/* modal */
+.modal-bg{position:fixed;inset:0;background:rgba(16,24,40,.5);backdrop-filter:blur(3px);z-index:200;display:flex;align-items:center;justify-content:center;padding:14px;animation:fadein .15s}
+.modal{background:var(--card);border:1px solid var(--b);border-radius:14px;width:100%;max-width:600px;max-height:90vh;overflow-y:auto;-webkit-overflow-scrolling:touch;box-shadow:var(--sh-lg);animation:pop .18s}
+@keyframes fadein{from{opacity:0}}@keyframes pop{from{opacity:0;transform:translateY(6px) scale(.98)}}
+.mh{padding:16px 20px;border-bottom:1px solid var(--b);display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:var(--card);z-index:1}
+.mb{padding:18px 20px}
+.mf{padding:14px 20px;border-top:1px solid var(--b);display:flex;gap:8px;justify-content:flex-end;position:sticky;bottom:0;background:var(--card)}
+.xbtn{background:none;border:none;color:var(--mu);cursor:pointer;font-size:20px;padding:2px 6px;line-height:1;border-radius:6px}.xbtn:hover{background:var(--hover);color:var(--tx)}
+/* chat */
+.chat-wrap{display:flex;flex-direction:column;height:calc(100vh - 64px)}
+.chat-msgs{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:10px;-webkit-overflow-scrolling:touch}
+.cmsg{max-width:78%;padding:9px 13px;border-radius:12px;font-size:13px;line-height:1.55}
+.cmsg.mine{align-self:flex-end;background:var(--acc);color:#fff;border-bottom-right-radius:4px}
+.cmsg.theirs{align-self:flex-start;background:var(--card);border:1px solid var(--b);border-bottom-left-radius:4px}
+.cin{padding:12px 16px;border-top:1px solid var(--b);display:flex;gap:8px;background:var(--sf)}
+.tag{display:inline-block;background:var(--hover);color:var(--sub);border:1px solid var(--b);border-radius:6px;padding:1px 7px;font-size:11px;margin:1px}
+.uzone{border:1.5px dashed var(--b2);border-radius:12px;padding:26px;text-align:center;cursor:pointer;transition:all .2s;position:relative;background:var(--stripe)}
+.uzone:hover{border-color:var(--acc);background:var(--acc-t)}
 .uzone input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer}
-.mob-btn{display:none;background:none;border:none;color:var(--tx);font-size:22px;cursor:pointer;padding:2px 8px;line-height:1;-webkit-tap-highlight-color:transparent}
-.mob-ov{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:89}
+.mob-btn{display:none;background:none;border:1px solid var(--b);border-radius:8px;color:var(--tx);cursor:pointer;padding:6px;line-height:0;-webkit-tap-highlight-color:transparent}
+.mob-ov{display:none;position:fixed;inset:0;background:rgba(16,24,40,.45);z-index:89}
+.trialbar{background:var(--acc-t);border-bottom:1px solid rgba(37,99,235,.2);color:var(--tx);padding:8px 28px;font-size:13px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.trialbar .ico{color:var(--acc)}
+.demo-flag{position:fixed;bottom:12px;right:12px;max-width:min(560px,calc(100vw - 24px));z-index:9999;background:#111827;color:#fff;font:600 11px Inter,system-ui,sans-serif;padding:7px 12px;border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.25);line-height:1.5}
+.demo-flag a{color:#93c5fd}
 @media(max-width:768px){
-  .mob-btn{display:block}
+  .mob-btn{display:inline-flex}
   .mob-ov.show{display:block}
-  .sb{position:fixed;left:0;top:0;height:100vh;z-index:90;transform:translateX(-100%)}
+  .sb{position:fixed;left:0;top:0;height:100vh;z-index:90;transform:translateX(-100%);box-shadow:var(--sh-lg)}
   .sb.show{transform:translateX(0)}
   .main{width:100%}
-  .con{padding:14px 12px}
+  .con{padding:16px 14px}
   .two-col{grid-template-columns:1fr!important}
   .fg{grid-template-columns:1fr!important}
   .fl.s2{grid-column:span 1!important}
   .mg{grid-template-columns:1fr 1fr!important}
-  .tb{padding:10px 12px}
+  .tb{padding:12px 14px}
+  .trialbar{padding:8px 14px}
+  .demo-flag{right:8px;bottom:8px;font-size:10px;opacity:.92}
+  /* one always-visible menu button on phones, so every page can open the menu */
+  .mob-fab{display:inline-flex;position:fixed;top:14px;left:12px;z-index:80;width:36px;height:36px;align-items:center;justify-content:center;border-radius:9px;border:1px solid var(--b);background:var(--sf);color:var(--tx);box-shadow:var(--sh)}
+  .main .tb,.main .trialbar{padding-left:58px}
+  .tb .mob-btn{display:none!important}
+  .filterbar{padding:10px 14px}
+  .filterbar .si{flex:1 1 140px!important;width:auto!important}
+  .toasts{top:auto;bottom:56px;right:16px}
+  .cmdk-bg{padding-top:8px}
+  .bell-pop{position:fixed;left:12px;top:64px}
 }
-@media print{.sb,.tb,.btn,.no-print{display:none!important}.main{overflow:visible}}
+@media print{.sb,.tb,.btn,.no-print,.trialbar,.demo-flag,.mob-fab,.toasts,.filterbar{display:none!important}.main{overflow:visible}body{background:#fff}}
+
+/* ===== Auth, plans and billing ===== */
+.auth{min-height:100vh;display:grid;grid-template-columns:minmax(380px,44%) 1fr;background:var(--bg)}
+.auth-side{background:linear-gradient(155deg,#172554 0%,#1e40af 50%,#2563eb 100%);color:#fff;padding:40px 52px;display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden}
+.auth-side::after{content:"";position:absolute;right:-140px;bottom:-140px;width:420px;height:420px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.14),transparent 70%)}
+.auth-side::before{content:"";position:absolute;left:-80px;top:30%;width:260px;height:260px;border-radius:50%;background:radial-gradient(circle,rgba(96,165,250,.25),transparent 70%)}
+.auth-brand,.auth-mlogo{display:flex;align-items:center;gap:10px;text-decoration:none;font-weight:700;font-size:18px;position:relative;z-index:1}
+.auth-brand{color:#fff}.auth-mlogo{color:var(--tx);display:none;margin-bottom:28px}
+.auth-side .logo-mark{background:rgba(255,255,255,.16);box-shadow:none}
+.auth-h{font-size:32px;font-weight:700;line-height:1.18;letter-spacing:-.6px;max-width:440px;margin-bottom:26px}
+.auth-list{list-style:none;display:grid;gap:14px}
+.auth-list li{display:flex;gap:11px;align-items:flex-start;font-size:15px;color:rgba(255,255,255,.9)}
+.auth-list .ico{width:22px;height:22px;padding:4px;border-radius:50%;background:rgba(255,255,255,.16);color:#fff}
+.auth-foot{font-size:13px;color:rgba(255,255,255,.7);position:relative;z-index:1}
+.auth-main{display:flex;align-items:center;justify-content:center;padding:48px 24px}
+.auth-box{width:100%;max-width:400px}
+.auth-box h1{font-size:26px;font-weight:700;letter-spacing:-.5px;margin-bottom:6px}
+.auth-sub{color:var(--mu);font-size:14.5px;margin-bottom:26px}
+.auth .fl{margin-bottom:14px}
+.btn-block{width:100%;justify-content:center;padding:11px 14px;font-size:14px}
+.muted-link{color:var(--mu);font-size:13.5px;text-align:center;margin-top:18px}
+.muted-link a{font-weight:600;text-decoration:none}
+@media(max-width:900px){.auth{grid-template-columns:1fr}.auth-side{display:none}.auth-mlogo{display:flex}.auth-main{align-items:flex-start;padding-top:40px}}
+.plans{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px}
+.plan{border:1.5px solid var(--b2);border-radius:12px;padding:16px 18px;cursor:pointer;background:var(--sf);text-align:left;font:inherit;color:inherit;position:relative;transition:border-color .12s,box-shadow .12s}
+.plan:hover{border-color:var(--acc)}
+.plan.on{border-color:var(--acc);box-shadow:0 0 0 3px var(--acc-t)}
+.plan-n{font-size:13px;font-weight:600;color:var(--sub)}
+.plan-p{font-size:28px;font-weight:700;letter-spacing:-.6px;margin:6px 0 2px}
+.plan-p small{font-size:13px;color:var(--mu);font-weight:500;letter-spacing:0}
+.plan-s{font-size:12.5px;color:var(--mu)}
+.plan-badge{position:absolute;top:-10px;right:12px;background:var(--green);color:#fff;font-size:11px;font-weight:700;border-radius:20px;padding:2px 9px}
+:root[data-theme=dark] .plan-badge{background:#16a34a}
+.feat{list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;margin:4px 0 18px;font-size:13px;color:var(--sub)}
+.feat li{display:flex;gap:8px;align-items:center}.feat .ico{color:var(--green);width:15px;height:15px}
+.stat-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.stat-ic{width:42px;height:42px;border-radius:11px;display:flex;align-items:center;justify-content:center;background:var(--acc-t);color:var(--acc);flex-shrink:0}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-top:18px;padding-top:16px;border-top:1px solid var(--b)}
+.kv small{display:block;font-size:12px;color:var(--mu);margin-bottom:3px}.kv b{font-size:14px;font-weight:600}
+@media(max-width:560px){.plans,.feat{grid-template-columns:1fr}}
 </style>
 </head><body>
 <div id="root"></div>
@@ -201,6 +431,37 @@ function markLoadsDeleted(ids){
   return dbGet("vs4_l_del").then(cur=>{const all=[...new Set([...(Array.isArray(cur)?cur:[]),..._delLoads])];_delLoads=new Set(all);_dbSetRaw("vs4_l_del",all);});
 }
 refreshDelLoads();setInterval(refreshDelLoads,5000);
+// Same protection for drivers and carriers: remembered deletions per list
+const _MERGE_KEYS={"vs4_l":1,"vs4_d":1,"vs4_c":1};
+const _del={"vs4_d":new Set(),"vs4_c":new Set()};
+function refreshDel(k){return dbGet(k+"_del").then(a=>{if(Array.isArray(a))a.forEach(x=>_del[k].add(x));}).catch(()=>{});}
+function markDeleted(k,ids){
+  ids.forEach(id=>_del[k].add(id));
+  return dbGet(k+"_del").then(cur=>{const all=[...new Set([...(Array.isArray(cur)?cur:[]),..._del[k]])];all.forEach(x=>_del[k].add(x));_dbSetRaw(k+"_del",all);});
+}
+refreshDel("vs4_d");refreshDel("vs4_c");
+// This computer's own recent changes (id -> changed item), kept 2 minutes, used to repair crossed saves.
+const _mine={"vs4_l":new Map(),"vs4_d":new Map(),"vs4_c":new Map()};
+const _MINE_MS=120000;
+function _isDel(k,id){return k==="vs4_l"?_delLoads.has(id):_del[k].has(id);}
+function _healMine(k,data){
+  const m=_mine[k];if(!m||!m.size||!Array.isArray(data))return null;
+  const now=Date.now();let out=null;
+  for(const [id,x] of m){
+    if(now-x._u>_MINE_MS||_isDel(k,id)){m.delete(id);continue;}
+    const i=data.findIndex(d=>d&&d.id===id);
+    if(i>=0&&(data[i]._u||0)>=x._u){m.delete(id);continue;}// database has it (or a newer change from someone else)
+    if(!out)out=[...data];
+    if(i>=0)out[i]={...data[i],...x};else out.push(x);
+  }
+  if(out)console.warn("[HEAL]",k,"put back this computer's recent change(s) that another save overwrote");
+  return out;
+}
+// Save tracking: while a save for a key is in progress (or finished while a background read was running),
+// that background read may hold an OLDER copy than what is on screen, so it must not replace it.
+const _sync={pend:{},touched:{},inflight:{},queued:{}};
+function _syncHold(k,n){_sync.pend[k]=Math.max(0,(_sync.pend[k]||0)+n);_sync.touched[k]=Date.now();}
+function _readIsStale(k,started){return(_sync.pend[k]||0)>0||(_sync.touched[k]||0)>=started;}
 function dbSet(k,v){
   // SAFETY GUARD: never write empty/tiny arrays for critical keys
   const CRITICAL_MIN={"vs4_d":1,"vs4_c":1,"vs4_l":1,"vs4_u":1};
@@ -212,26 +473,42 @@ function dbSet(k,v){
   }
   // ANTI-OVERWRITE GUARD for loads: if server has more loads than we do, merge instead of replace
   if(k==="vs4_l"&&Array.isArray(v)){
+    _syncHold(k,1);
     Promise.all([dbGet(k),refreshDelLoads()]).then(([serverVal])=>{
       v=v.filter(l=>!_delLoads.has(l.id));// never write back a deleted load
       const serverArr=(Array.isArray(serverVal)?serverVal:[]).filter(l=>!_delLoads.has(l.id));
-      if(serverArr.length>v.length){
-        // Server has more loads — merge: keep all server loads, update ones we have changes for
-        const localMap=new Map(v.map(l=>[l.id,l]));
-        const merged=serverArr.map(sl=>localMap.has(sl.id)?localMap.get(sl.id):sl);
-        // Add any local loads not on server
-        v.forEach(l=>{if(!serverArr.find(sl=>sl.id===l.id))merged.push(l);});
-        console.warn("[GUARD] Merged loads — server had",serverArr.length,"local had",v.length,"merged:",merged.length);
-        _dbSetRaw(k,merged);
-      } else {
-        _dbSetRaw(k,v);
-      }
-    }).catch(()=>_dbSetRaw(k,v));
+      // Always merge by load ID so nobody's new load or edit is wiped by another computer's save.
+      // Same load on both sides: the newer change (_u) wins; equal = this computer's copy (same as before).
+      const localMap=new Map(v.map(l=>[l.id,l]));const serverIds=new Set(serverArr.map(sl=>sl.id));
+      const merged=serverArr.map(sl=>{const lo=localMap.get(sl.id);if(!lo)return sl;return (sl._u||0)>(lo._u||0)?sl:lo;});
+      v.forEach(l=>{if(!serverIds.has(l.id))merged.push(l);});
+      if(merged.length!==v.length)console.warn("[GUARD] Merged loads — server had",serverArr.length,"local had",v.length,"merged:",merged.length);
+      _dbSetRaw(k,merged);
+    }).catch(()=>_dbSetRaw(k,v)).finally(()=>_syncHold(k,-1));
+    return;
+  }
+  // Drivers / carriers: merge by ID with what is in the database right now, so a save never wipes
+  // someone else's new driver or edit. Same rule as loads: the newer change (_u) wins.
+  if((k==="vs4_d"||k==="vs4_c")&&Array.isArray(v)&&v.every(x=>x&&x.id!=null)){
+    _syncHold(k,1);
+    Promise.all([dbGet(k),refreshDel(k)]).then(([serverVal])=>{
+      const dl=_del[k];v=v.filter(x=>!dl.has(x.id));
+      const serverArr=(Array.isArray(serverVal)?serverVal:[]).filter(x=>x&&!dl.has(x.id));
+      if(serverArr.some(x=>x.id==null)){_dbSetRaw(k,v);return;}
+      const localMap=new Map(v.map(x=>[x.id,x]));const serverIds=new Set(serverArr.map(x=>x.id));
+      const merged=serverArr.map(sx=>{const lo=localMap.get(sx.id);if(!lo)return sx;return (sx._u||0)>(lo._u||0)?sx:lo;});
+      v.forEach(x=>{if(!serverIds.has(x.id))merged.push(x);});
+      if(merged.length<1)return;// never write an empty list
+      if(merged.length!==v.length)console.warn("[GUARD] Merged",k,"— server had",serverArr.length,"local had",v.length,"merged:",merged.length);
+      _dbSetRaw(k,merged);
+    }).catch(()=>_dbSetRaw(k,v)).finally(()=>_syncHold(k,-1));
     return;
   }
   _dbSetRaw(k,v);
 }
 function _dbSetRaw(k,v){
+  if(_sync.inflight[k]){_sync.queued[k]={v};_sync.touched[k]=Date.now();return;}
+  _sync.inflight[k]=true;_syncHold(k,1);
   const e=document.getElementById("sync-dot");
   if(e){e.textContent="● saving";e.style.color="#f59e0b";}
   let payload=v;
@@ -245,7 +522,8 @@ function _dbSetRaw(k,v){
       return cleaned;
     });
   }
-  fetch(SB+"/rest/v1/kv_store",{method:"POST",headers:{...SBH,"Prefer":"resolution=merge-duplicates"},body:JSON.stringify({key:k,value:payload,updated_at:new Date().toISOString()})}).then(r=>{if(e){e.textContent=r.ok?"● synced":"● error";e.style.color=r.ok?"#22c55e":"#ef4444";}}).catch(()=>{if(e){e.textContent="● offline";e.style.color="#94a3b8";}});
+  fetch(SB+"/rest/v1/kv_store",{method:"POST",headers:{...SBH,"Prefer":"resolution=merge-duplicates"},body:JSON.stringify({key:k,value:payload,updated_at:new Date().toISOString()})}).then(r=>{if(e){e.textContent=r.ok?"● synced":"● error";e.style.color=r.ok?"#22c55e":"#ef4444";}}).catch(()=>{if(e){e.textContent="● offline";e.style.color="#94a3b8";}})
+    .finally(()=>{_sync.inflight[k]=false;_syncHold(k,-1);const q=_sync.queued[k];if(q){delete _sync.queued[k];if(_MERGE_KEYS[k])dbSet(k,q.v);else _dbSetRaw(k,q.v);}});
 }
 // Upload doc to Supabase Storage. Falls back to base64 if bucket not ready.
 async function uploadDoc(dataUrl,path){
@@ -316,6 +594,7 @@ function useLS(k,d){
     }catch{return remote;}
   };
   const applyFixes=(data,reSv)=>{
+    if((k==="vs4_d"||k==="vs4_c")&&Array.isArray(data))data=data.filter(x=>!(x&&_del[k].has(x.id)));
     if(k==="vs4_u"&&Array.isArray(data)){
       // Merge: keep Supabase users but also keep any local-only users not yet synced
       try{
@@ -361,17 +640,21 @@ function useLS(k,d){
     return data;
   };
   React.useEffect(()=>{
-    let on=true;
+    let on=true;const t0=Date.now();
     dbGet(k).then(r=>{
       if(!on)return;
+      if(_readIsStale(k,t0))return;// you saved something while this first read was loading
       if(r!==undefined){
         const merged=applyFixes(r,sv);
         sv(merged);try{localStorage.setItem(k,JSON.stringify(stripForStorage(k,merged)))}catch{}
       }else{try{const l=localStorage.getItem(k);if(l){const parsed=JSON.parse(l);if(!Array.isArray(parsed)||parsed.length>0)dbSet(k,parsed);}}catch{}}
     });
-    const iv=setInterval(()=>{dbGet(k).then(r=>{
+    const iv=setInterval(()=>{const t1=Date.now();dbGet(k).then(r=>{
       if(r===undefined||!on)return;
-      const merged=applyFixes(r,sv);
+      if(_readIsStale(k,t1))return;// a save is in progress or landed during this read: skip, the next read will be fresh
+      let merged=applyFixes(r,sv);
+      const healed=_mine[k]?_healMine(k,merged):null;
+      if(healed){merged=healed;dbSet(k,healed);}
       const n=JSON.stringify(merged);
       if(n!==JSON.stringify(ref.current)){sv(merged);try{localStorage.setItem(k,JSON.stringify(stripForStorage(k,merged)))}catch{}}
     });},5000);
@@ -387,7 +670,14 @@ function useLS(k,d){
       return c;
     });
   };
-  const set=useCallback(n=>{const r=typeof n==="function"?n(ref.current):n;sv(r);try{localStorage.setItem(k,JSON.stringify(stripForStorage(k,r)))}catch{}dbSet(k,r);},[k]);
+  const set=useCallback(n=>{let r=typeof n==="function"?n(ref.current):n;
+    if(_MERGE_KEYS[k]&&Array.isArray(r)&&Array.isArray(ref.current)){// stamp items that were added or changed just now
+      const prev=new Map(ref.current.map(l=>[l&&l.id,l]));const now=Date.now();
+      r=r.map(l=>l&&typeof l==="object"&&prev.get(l.id)!==l?{...l,_u:now}:l);
+      r.forEach(l=>{if(l&&l._u===now&&l.id!=null)_mine[k].set(l.id,k==="vs4_l"?stripForStorage(k,[l])[0]:l);});
+      if(k!=="vs4_l"){const ids=new Set(r.map(x=>x&&x.id));const gone=ref.current.filter(x=>x&&x.id!=null&&!ids.has(x.id)).map(x=>x.id);if(gone.length)markDeleted(k,gone);}
+    }
+    sv(r);try{localStorage.setItem(k,JSON.stringify(stripForStorage(k,r)))}catch{}dbSet(k,r);},[k]);
   return[v,set];
 }
 const useDB=useLS;
@@ -470,8 +760,128 @@ const I_LOADS=[];
 const SDR_TIERS={4:0.5,5:1,6:1.5};
 const SDR_MONTHS=12;// commission window per truck, from its first completed load
 // Eligible = completed (delivered) and not cancelled
-const sdrEligible=l=>!l.cancelled&&l.status!=="Cancelled"&&getAutoStatus(l)==="Delivered";
+const sdrEligible=l=>!l.cancelled&&!l.excl&&l.status!=="Cancelled"&&getAutoStatus(l)==="Delivered";
+// Admin-only per-load controls. l.excl: not counted in revenue, pay, commission or invoices. l.hideFrom: roles that can't see the load.
+const hiddenFrom=(l,role)=>Array.isArray(l&&l.hideFrom)&&l.hideFrom.includes(role);
+// Edit permissions per user (Team & Users). Missing = can edit (how it worked before).
+const PERM_AREAS=[{id:"loads",l:"Loads",roles:["dispatcher"]},{id:"drivers",l:"Drivers",roles:["dispatcher"]},{id:"carriers",l:"Carriers & Blacklist",roles:["dispatcher"]},{id:"ops",l:"Daily Ops",roles:["dispatcher"]},{id:"leads",l:"Leads",roles:["dispatcher","sdr"]}];
 
+const ICONS={
+  dash:'<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
+  truck:'<path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.62l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/>',
+  plus:'<circle cx="12" cy="12" r="9.5"/><path d="M8 12h8"/><path d="M12 8v8"/>',
+  upload:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/>',
+  dollar:'<path d="M12 2v20"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>',
+  sparkles:'<path d="M9.94 15.5A2 2 0 0 0 8.5 14.06l-6.14-1.58a.5.5 0 0 1 0-.96L8.5 9.94A2 2 0 0 0 9.94 8.5l1.58-6.14a.5.5 0 0 1 .96 0l1.58 6.14a2 2 0 0 0 1.44 1.44l6.14 1.58a.5.5 0 0 1 0 .96l-6.14 1.58a2 2 0 0 0-1.44 1.44l-1.58 6.14a.5.5 0 0 1-.96 0z"/>',
+  receipt:'<path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 17.5v-11"/>',
+  clipboard:'<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/>',
+  user:'<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+  users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+  target:'<circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="5.5"/><circle cx="12" cy="12" r="1.5"/>',
+  trophy:'<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>',
+  trend:'<path d="m22 7-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/>',
+  card:'<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/>',
+  building:'<path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4"/><path d="M10 10h4"/><path d="M10 14h4"/><path d="M10 18h4"/>',
+  ban:'<circle cx="12" cy="12" r="9.5"/><path d="m5.3 5.3 13.4 13.4"/>',
+  calc:'<rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8"/><path d="M16 14v4"/><path d="M16 10h.01"/><path d="M12 10h.01"/><path d="M8 10h.01"/><path d="M12 14h.01"/><path d="M8 14h.01"/><path d="M12 18h.01"/><path d="M8 18h.01"/>',
+  chart:'<path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>',
+  file:'<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M16 13H8"/><path d="M16 17H8"/><path d="M10 9H8"/>',
+  chat:'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+  settings:'<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
+  logout:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>',
+  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
+  moon:'<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+  menu:'<path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/>',
+  route:'<circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/>',
+  lock:'<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  clock:'<circle cx="12" cy="12" r="9.5"/><path d="M12 6v6l4 2"/>',
+  check:'<path d="M20 6 9 17l-5-5"/>',
+  shield:'<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>',
+  tag:'<path d="M12.59 2.59A2 2 0 0 0 11.17 2H4a2 2 0 0 0-2 2v7.17a2 2 0 0 0 .59 1.42l8.7 8.7a2.43 2.43 0 0 0 3.42 0l6.58-6.58a2.43 2.43 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/>',
+  key:'<path d="m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4"/><path d="m21 2-9.6 9.6"/><circle cx="7.5" cy="15.5" r="5.5"/>',
+  mail:'<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>',
+  external:'<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+  search:'<circle cx="11" cy="11" r="7.5"/><path d="m21 21-4.3-4.3"/>',
+  bell:'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+  alert:'<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+  info:'<circle cx="12" cy="12" r="9.5"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+  download:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/>',
+  briefcase:'<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>',
+  star:'<path d="M11.5 2.3a.6.6 0 0 1 1 0l2.6 5.4 5.9.8a.6.6 0 0 1 .3 1l-4.3 4.1 1 5.9a.6.6 0 0 1-.8.6L12 17.3l-5.3 2.8a.6.6 0 0 1-.8-.6l1-5.9-4.3-4.1a.6.6 0 0 1 .3-1l5.9-.8z"/>',
+  phone:'<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/>',
+  calendar:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/>',
+  rocket:'<path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/>',
+  x:'<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+};
+function Icon({n,size,style,className}){
+  return <svg className={"ico"+(className?" "+className:"")} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
+    style={size?{width:size,height:size,...style}:style} dangerouslySetInnerHTML={{__html:ICONS[n]||""}}/>;
+}
+function LogoMark({size=32}){return <span className="logo-mark" style={{width:size,height:size,borderRadius:size*.28}}><Icon n="route" size={size*.56}/></span>;}
+// Light / dark mode (remembered per browser)
+function getTheme(){return document.documentElement.getAttribute("data-theme")==="dark"?"dark":"light";}
+function useTheme(){
+  const[t,setT]=useState(getTheme);
+  const toggle=()=>{const n=t==="dark"?"light":"dark";if(n==="dark")document.documentElement.setAttribute("data-theme","dark");else document.documentElement.removeAttribute("data-theme");try{localStorage.setItem("dos_theme",n);}catch{}setT(n);};
+  return[t,toggle];
+}
+const initials=n=>((n||"?").trim().split(/\s+/).map(w=>w[0]).slice(0,2).join("")||"?").toUpperCase();
+const money0=n=>"$"+Number(n||0).toLocaleString("en-US");
+const _todayISO=()=>{const x=new Date();return x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0")+"-"+String(x.getDate()).padStart(2,"0");};
+// Alerts bell: things that need attention, each one jumps to the right page
+function buildAlerts(ctx,leadAlert,unread){
+  const{isAdmin,myLoads,invoices,unfact,podAlert}=ctx;const a=[];
+  if(isAdmin&&podAlert>0)a.push({tone:"red",ic:"dollar",t:podAlert+" load"+(podAlert>1?"s":"")+" with POD ready to factor",s:"Proof of delivery uploaded, not sent to factoring yet",tab:"fact"});
+  if(unfact>0)a.push({tone:"amber",ic:"alert",t:unfact+" delivered load"+(unfact>1?"s":"")+" not factored",s:"Delivered but factoring is still NO",tab:isAdmin?"fact":"loads"});
+  if(isAdmin){const open=(invoices||[]).filter(i=>i.submitted&&!i.received&&!i.returned);const sum=open.reduce((s,i)=>s+(parseFloat(i.amount)||0),0);
+    if(open.length)a.push({tone:"blue",ic:"receipt",t:open.length+" unpaid invoice"+(open.length>1?"s":"")+" · "+money0(Math.round(sum)),s:"Waiting for carriers to pay the dispatch fee",tab:"inv"});}
+  if(leadAlert>0)a.push({tone:"blue",ic:"target",t:leadAlert+" lead"+(leadAlert>1?"s":"")+" waiting for you",s:isAdmin?"Interested leads need a closer":"Leads transferred to you",tab:"leads"});
+  const t=_todayISO();const pu=(myLoads||[]).filter(l=>l.pu===t&&!l.cancelled);
+  if(pu.length)a.push({tone:"blue",ic:"truck",t:pu.length+" pickup"+(pu.length>1?"s":"")+" today",s:pu.slice(0,3).map(l=>(l.driver||"?")+" · "+(l.pickup||"?")).join(", "),tab:"loads"});
+  if(unread>0)a.push({tone:"blue",ic:"chat",t:unread+" team chat message"+(unread>1?"s":""),s:"Open Team Chat",tab:"chat"});
+  return a;
+}
+function AlertsBell({alerts,go}){
+  const[open,so]=useState(false);const ref=useRef(null);
+  useEffect(()=>{if(!open)return;const h=e=>{if(ref.current&&!ref.current.contains(e.target))so(false);};const k=e=>{if(e.key==="Escape")so(false);};document.addEventListener("mousedown",h);document.addEventListener("keydown",k);return()=>{document.removeEventListener("mousedown",h);document.removeEventListener("keydown",k);};},[open]);
+  const urgent=alerts.filter(x=>x.tone==="red").length;
+  return(<div className="bell-wrap" ref={ref}>
+    <button className={"bell"+(open?" on":"")} onClick={()=>so(o=>!o)} aria-label={"Alerts ("+alerts.length+")"} title="Alerts"><Icon n="bell" size={17}/>{alerts.length>0&&<span className={"bell-dot"+(urgent?" red":"")}>{alerts.length}</span>}</button>
+    {open&&<div className="bell-pop" role="dialog" aria-label="Alerts">
+      <div className="bell-h"><b>Alerts</b><span className="ps">{alerts.length?alerts.length+" need attention":"You're all caught up"}</span></div>
+      {alerts.length===0?<div className="bell-empty"><span className="stat-ic" style={{background:"rgba(22,163,74,.1)",color:"var(--green)"}}><Icon n="check" size={20}/></span><div>Nothing needs your attention right now.</div></div>
+      :alerts.map((x,i)=><button key={i} className="bell-it" onClick={()=>{so(false);go(x.tab);}}><span className={"bell-ic t-"+x.tone}><Icon n={x.ic} size={15}/></span><span style={{minWidth:0,flex:1,textAlign:"left"}}><span className="bell-t">{x.t}</span>{x.s&&<span className="bell-s">{x.s}</span>}</span></button>)}
+    </div>}
+  </div>);
+}
+function CommandPalette({open,onClose,nav,go,ctx,toggleTheme}){
+  const[q,sq]=useState("");const[i,si]=useState(0);const inp=useRef(null);const listRef=useRef(null);
+  useEffect(()=>{if(open){sq("");si(0);setTimeout(()=>inp.current&&inp.current.focus(),30);}},[open]);
+  useEffect(()=>{const el=listRef.current&&listRef.current.querySelector(".cmdk-it.on");if(el)el.scrollIntoView({block:"nearest"});},[i]);
+  if(!open)return null;
+  const ql=q.trim().toLowerCase();
+  const has=(...v)=>v.some(x=>x!=null&&String(x).toLowerCase().includes(ql));
+  const actions=[{t:"Add a new load",ic:"plus",run:()=>go("add")},{t:"Switch light / dark mode",ic:"moon",run:toggleTheme}]
+    .filter(x=>!ql||has(x.t)).map((x,j)=>({k:"a"+j,g:"Quick actions",...x}));
+  const pages=nav.filter(p=>p.id&&(!ql||has(p.l))).map(p=>({k:"p"+p.id,g:"Go to page",ic:p.i,t:p.l,run:()=>go(p.id)}));
+  let res=[...actions,...pages];
+  if(ql.length>=2){
+    const L=(ctx.myLoads||[]).filter(l=>has(l.loadNum,l.driver,l.carrier,l.pickup,l.delivery,l.broker)).slice(0,6).map(l=>({k:"l"+l.id,g:"Loads",ic:"truck",t:(l.loadNum||"Load")+"  ·  "+(l.pickup||"?")+" → "+(l.delivery||"?"),s:[l.driver,l.broker,l.amount?money0(l.amount):"",l.status].filter(Boolean).join(" · "),run:()=>{window._dosOpen={type:"load",id:l.id};go("loads");}}));
+    const C=(ctx.carriers||[]).filter(c=>has(c.name,c.mc,c.owner)).slice(0,5).map(c=>({k:"c"+c.id,g:"Carriers",ic:"building",t:c.name,s:"MC "+(c.mc||"—")+(c.owner?" · "+c.owner:""),run:()=>go("carr")}));
+    const D=(ctx.drivers||[]).filter(d=>has(d.name,d.truck,d.carrier,d.phone)).slice(0,5).map(d=>({k:"d"+d.id,g:"Drivers",ic:"user",t:d.name,s:[d.carrier,d.truck?"Truck "+d.truck:"",d.phone].filter(Boolean).join(" · "),run:()=>go("drv")}));
+    res=[...L,...C,...D,...res];
+  }
+  res=res.slice(0,16);
+  const pick=r=>{onClose();r.run();};
+  const key=e=>{if(e.key==="ArrowDown"){e.preventDefault();si(x=>Math.min(x+1,res.length-1));}else if(e.key==="ArrowUp"){e.preventDefault();si(x=>Math.max(x-1,0));}else if(e.key==="Enter"&&res[i]){e.preventDefault();pick(res[i]);}else if(e.key==="Escape"){e.preventDefault();onClose();}};
+  let last="";
+  return(<div className="modal-bg cmdk-bg" onClick={onClose}><div className="cmdk" onClick={e=>e.stopPropagation()} role="dialog" aria-label="Search">
+    <div className="cmdk-in"><Icon n="search" size={18}/><input ref={inp} value={q} onChange={e=>{sq(e.target.value);si(0);}} onKeyDown={key} placeholder="Search loads, carriers, drivers, brokers or pages..." aria-label="Search"/><kbd>Esc</kbd></div>
+    <div className="cmdk-list" ref={listRef}>{res.length===0?<div className="cmdk-empty">No results for "{q}"</div>:res.map((r,j)=>{const head=r.g!==last;last=r.g;return(<React.Fragment key={r.k}>{head&&<div className="cmdk-g">{r.g}</div>}
+      <div className={"cmdk-it"+(j===i?" on":"")} onMouseMove={()=>i!==j&&si(j)} onClick={()=>pick(r)}><span className="cmdk-ic"><Icon n={r.ic} size={15}/></span><div style={{minWidth:0,flex:1}}><div className="cmdk-t">{r.t}</div>{r.s&&<div className="cmdk-s">{r.s}</div>}</div>{j===i&&<kbd>{"↵"}</kbd>}</div></React.Fragment>);})}</div>
+    <div className="cmdk-foot"><span><kbd>{"↑"}</kbd><kbd>{"↓"}</kbd> move</span><span><kbd>{"↵"}</kbd> open</span><span><kbd>Esc</kbd> close</span></div>
+  </div></div>);
+}
 // LOGIN
 function Login({onLogin}){
   const[u,su]=useState("");const[p,sp]=useState("");const[err,se]=useState("");const[busy,sb]=useState(false);
@@ -586,23 +996,39 @@ function MainApp({sess,setSess,logout}){
   React.useEffect(()=>{if(!sess)return;const f=users.find(u=>u.id===sess.id);if(f&&f.pct!==sess.pct)setSess(s=>({...s,pct:(s.id===1||s.id===2)?0:f.pct}));},[users]);
   const sessPct=(sess.id===1||sess.id===2)?0:((sess.pct??3));
   const isAdmin=sess.role==="admin";// role comes from the server (app_access), not from the editable users list
+  const meU=users.find(u=>u.id===sess.id)||{};
+  const can=a=>isAdmin||!(meU.perms&&meU.perms[a]===false);
+  const guard=(a,label,fn)=>can(a)?fn:(()=>{alert("View only: you don't have permission to change "+label+". Ask an admin if you need to.");});
+  // Loads an admin hid from dispatchers are not shown to them; saving keeps those loads untouched.
+  const visLoads=isAdmin?loads:loads.filter(l=>!hiddenFrom(l,"dispatcher"));
+  const setLoadsVis=isAdmin?setLoads:(v=>setLoads(prev=>{const hid=prev.filter(l=>hiddenFrom(l,"dispatcher"));const next=typeof v==="function"?v(prev.filter(l=>!hiddenFrom(l,"dispatcher"))):v;const ids=new Set(next.map(x=>x&&x.id));return[...next,...hid.filter(h=>!ids.has(h.id))];}));
   // Admin alert: interested leads waiting for a closer (red badge on "Leads")
   const[leadAlert,setLeadAlert]=useState(0);
   React.useEffect(()=>{const q=isAdmin?"leads?select=id&stage=eq.interested":"leads?select=id&stage=eq.transferred&closer_email=eq."+encodeURIComponent(_auth?.email||"");const go=()=>sbApi(q).then(d=>setLeadAlert((d||[]).length)).catch(()=>{});go();const iv=setInterval(go,30000);return()=>clearInterval(iv);},[isAdmin]);
-  const myLoads=isAdmin?loads:loads.filter(l=>l.dispatcher?.toUpperCase()===sess.name?.toUpperCase());
+  const myLoads=isAdmin?loads:visLoads.filter(l=>l.dispatcher?.toUpperCase()===sess.name?.toUpperCase());
   const podAlert=loads.filter(l=>hasPod(l)&&l.factoring!=="YES").length;
   const unfact=myLoads.filter(l=>l.factoring==="NO"&&l.status==="Delivered").length;
   const unread=chats.filter(c=>c.from!==sess.name).length;
-  const ctx={sess:{...sess,pct:sessPct},isAdmin,users,setUsers,loads,setLoads,myLoads,carriers,setCar,drivers,setDrv,invoices,setInv,chats,setChats,ops,setOps,unfact,podAlert,apiKey};
+  const ctx={sess:{...sess,pct:sessPct},isAdmin,can,users,setUsers,loads:visLoads,setLoads:guard("loads","loads",setLoadsVis),myLoads,carriers,setCar:guard("carriers","carriers / the blacklist",setCar),drivers,setDrv:guard("drivers","drivers",setDrv),invoices,setInv,chats,setChats,ops,setOps:guard("ops","the Daily Ops Plan",setOps),unfact,podAlert,apiKey};
   const nav=[
-    {s:"Operations"},{id:"dash",l:"Dashboard",i:"📊"},{id:"loads",l:"Load Board",i:"🚛"},{id:"add",l:"Add Load",i:"➕"},{id:"import",l:"Import CSV",i:"📂"},
+    {s:"Operations"},{id:"dash",l:"Dashboard",i:"📊"},{id:"loads",l:"Load Board",i:"🚛"},...(can("loads")?[{id:"add",l:"Add Load",i:"➕"},{id:"import",l:"Import CSV",i:"📂"}]:[]),
     ...(isAdmin?[{s:"Finance"},{id:"fact",l:"Factoring",i:"💰",badge:podAlert},{id:"aifact",l:"AI Factoring",i:"🤖"},{id:"inv",l:"Invoices",i:"🧾"}]:[]),
     {s:"Dispatch"},{id:"ops",l:"Daily Ops Plan",i:"📋"},{id:"drv",l:"Drivers",i:"👤"},
     {s:"Sales"},{id:"leads",l:"Leads",i:"🎯",badge:leadAlert},{id:"board",l:"SDR Leaderboard",i:"🏆"},...(isAdmin?[{id:"sdrperf",l:"SDR Performance",i:"📈"}]:[]),
-    ...(isAdmin?[{s:"Admin"},{id:"usr",l:"Users",i:"👥"},{id:"carr",l:"Carriers",i:"🏢"},{id:"bl",l:"Blacklist",i:"🚫"},{id:"calc",l:"Rate Calc",i:"🧮"},{id:"perf",l:"Performance",i:"📈"},{id:"reports",l:"Reports",i:"📋"}]:[{s:"Tools"},{id:"carr",l:"Carriers",i:"🏢"},{id:"bl",l:"Blacklist",i:"🚫"},{id:"calc",l:"Rate Calc",i:"🧮"}]),
+    ...(isAdmin?[{s:"Admin"},{id:"usr",l:"Team & Users",i:"👥"},{id:"carr",l:"Carriers",i:"🏢"},{id:"bl",l:"Blacklist",i:"🚫"},{id:"calc",l:"Rate Calculator",i:"🧮"},{id:"perf",l:"Performance",i:"📈"},{id:"reports",l:"Reports",i:"📋"}]:[{s:"Tools"},{id:"carr",l:"Carriers",i:"🏢"},{id:"bl",l:"Blacklist",i:"🚫"},{id:"calc",l:"Rate Calculator",i:"🧮"}]),
     {id:"chat",l:"Team Chat",i:"💬",badge:unread},
   ];
-  const MobBtn=()=><button className="mob-btn" onClick={()=>setSb(s=>!s)}>☰</button>;
+  const[theme,toggleTheme]=useTheme();
+  const[cmdOpen,setCmd]=useState(false);
+  const alerts=buildAlerts(ctx,leadAlert,unread);
+  const NAV_IC={dash:"dash",loads:"truck",add:"plus",import:"upload",fact:"dollar",aifact:"sparkles",inv:"receipt",ops:"clipboard",drv:"user",leads:"target",board:"trophy",sdrperf:"trend",usr:"users",carr:"building",bl:"ban",calc:"calc",perf:"chart",reports:"file",chat:"chat"};
+  const go=id=>{setTab(id);setSb(false);const m=document.querySelector(".main");if(m)m.scrollTop=0;setTimeout(()=>window.dispatchEvent(new Event("dos-open")),60);};
+  React.useEffect(()=>{const k=e=>{const t=e.target;const typing=t&&(t.tagName==="INPUT"||t.tagName==="TEXTAREA"||t.tagName==="SELECT"||t.isContentEditable);
+    if((e.metaKey||e.ctrlKey)&&(e.key==="k"||e.key==="K")){e.preventDefault();setCmd(o=>!o);}else if(e.key==="/"&&!typing){e.preventDefault();setCmd(true);}};
+    window.addEventListener("keydown",k);return()=>window.removeEventListener("keydown",k);},[]);
+  const isMac=/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent);
+  const navI=nav.map(p=>p.id?{...p,i:NAV_IC[p.id]||"dash"}:p);
+  const MobBtn=()=><button className="mob-btn" aria-label="Open menu" onClick={()=>setSb(s=>!s)}><Icon n="menu" size={18}/></button>;
   const updateMyPct=(pct)=>{
     const updated=users.map(u=>u.id===sess.id?{...u,pct}:u);
     setUsers(updated);
@@ -612,40 +1038,36 @@ function MainApp({sess,setSess,logout}){
     <div className="app">
       <div className={"mob-ov"+(sbOpen?" show":"")} onClick={()=>setSb(false)}/>
       <div className={"sb"+(sbOpen?" show":"")}>
-        <div className="sb-logo"><div className="sb-co">⚓ {COMPANY.name}</div><div className="sb-tag">Dispatch OS · {COMPANY.url}</div></div>
-        <div className="sb-user">
-          <div className="sb-nm">{sess.name}</div><div className="sb-em">{sess.email}</div><div id="sync-dot" style={{fontSize:9,color:"#22c55e",marginTop:2}}>● synced</div>
-          <span className={"sb-role "+(isAdmin?"r-admin":"r-disp")}>{sess.role}</span>
-          {!isAdmin&&<div style={{marginTop:6,display:"flex",alignItems:"center",gap:6,flexWrap:"wrap"}}>
-            <span style={{fontSize:10,color:"var(--mu)"}}>My fee:</span>
-            <span style={{fontSize:11,fontWeight:700,color:"var(--acc)"}}>{(sess.pct??3)}%</span>
-            
-          </div>}
-        </div>
-        <nav className="nav">{nav.map((p,i)=>p.s?<div key={i} className="nsec">{p.s}</div>:<div key={p.id} className={"ni"+(tab===p.id?" on":"")} onClick={()=>{setTab(p.id);setSb(false)}}><span>{p.i}</span>{p.l}{p.badge>0&&<span className="nbadge">{p.badge}</span>}</div>)}</nav>
+        <div className="sb-logo"><LogoMark/><div style={{minWidth:0,flex:1}}><div className="sb-co" title={COMPANY.name}>{COMPANY.name}</div><div className="sb-tag">Dispatch OS</div></div><AlertsBell alerts={alerts} go={go}/></div>
+        <button className="sb-search" onClick={()=>{setCmd(true);setSb(false);}}><Icon n="search" size={15}/><span>Search...</span><kbd>{isMac?"⌘":"Ctrl"} K</kbd></button>
+        <nav className="nav">{navI.map((p,i)=>p.s?<div key={i} className="nsec">{p.s}</div>:<div key={p.id} role="button" tabIndex={0} aria-current={tab===p.id?"page":undefined} className={"ni"+(tab===p.id?" on":"")} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();go(p.id);}}} onClick={()=>go(p.id)}><Icon n={p.i}/>{p.l}{p.badge>0&&<span className="nbadge">{p.badge}</span>}</div>)}</nav>
         <div className="sb-foot">
-          {isAdmin&&<div style={{marginBottom:10}}>
-            <div style={{fontSize:9,fontWeight:700,color:"var(--mu)",textTransform:"uppercase",letterSpacing:".5px",marginBottom:4,display:"flex",alignItems:"center",gap:5}}>
-              🔑 Claude API Key
-              {apiKey&&<span style={{color:"var(--green)",fontSize:9}}>● set</span>}
-            </div>
-            <div style={{display:"flex",gap:4}}>
-              <input
-                type={showKey?"text":"password"}
-                placeholder="sk-ant-..."
-                value={apiKey}
-                onChange={e=>saveApiKey(e.target.value)}
-                style={{flex:1,background:"var(--bg)",border:"1px solid var(--b)",borderRadius:5,padding:"5px 7px",fontSize:10,color:"var(--tx)",fontFamily:"monospace"}}
-              />
-              <button onClick={()=>setShowKey(s=>!s)} style={{background:"var(--b)",border:"none",borderRadius:5,padding:"4px 6px",color:"var(--mu)",cursor:"pointer",fontSize:10}}>
-                {showKey?"🙈":"👁"}
-              </button>
-            </div>
-            {!apiKey&&<div style={{fontSize:9,color:"var(--red)",marginTop:3}}>Required for AI Rate Con & Factoring</div>}
+          {isAdmin&&showKey&&<div style={{marginBottom:10}}>
+            <div style={{fontSize:11,fontWeight:600,color:"var(--sub)",marginBottom:4}}>Claude AI key {apiKey&&<span style={{color:"var(--green)"}}>● set</span>}</div>
+            <input className="inp" type="password" placeholder="sk-ant-..." value={apiKey} onChange={e=>saveApiKey(e.target.value)} style={{width:"100%",fontFamily:"monospace",fontSize:12}}/>
+            <div style={{fontSize:11,color:"var(--mu)",marginTop:4}}>Used by AI Rate Con reading and AI Factoring.</div>
           </div>}
-          <button className="lo-btn" onClick={logout}>Sign Out</button>
+          <div className="sb-user" style={{margin:0}}>
+            <div className="avatar">{initials(sess.name)}</div>
+            <div style={{minWidth:0,flex:1}}>
+              <div className="sb-nm">{sess.name}</div>
+              <div style={{display:"flex",alignItems:"center",gap:6,marginTop:2,flexWrap:"wrap"}}>
+                <span className={"sb-role "+(isAdmin?"r-admin":"r-disp")}>{sess.role}</span>
+                {!isAdmin&&<span style={{fontSize:11,color:"var(--mu)"}}>Fee <b style={{color:"var(--tx)"}}>{(sess.pct??3)}%</b></span>}
+                {!isAdmin&&PERM_AREAS.some(a=>!can(a.id))&&<span style={{fontSize:10.5,color:"var(--amb)"}} title={"View only: "+PERM_AREAS.filter(a=>!can(a.id)).map(a=>a.l).join(", ")}>● limited</span>}
+                <span id="sync-dot" style={{fontSize:10.5,color:"var(--green)"}}>● synced</span>
+              </div>
+            </div>
+          </div>
+          <div className="sb-actions">
+            <button className="icon-btn" style={{flex:1,whiteSpace:"nowrap"}} onClick={toggleTheme} title="Switch light / dark mode"><Icon n={theme==="dark"?"sun":"moon"}/>{theme==="dark"?"Light":"Dark"}</button>
+            {isAdmin&&<button className="icon-btn" onClick={()=>setShowKey(s=>!s)} title="Claude AI key" style={{position:"relative"}}><Icon n="key"/>{!apiKey&&<span style={{position:"absolute",top:4,right:4,width:7,height:7,borderRadius:9,background:"var(--red)"}}/>}</button>}
+            <button className="icon-btn" style={{flex:1,whiteSpace:"nowrap"}} onClick={logout} title="Sign out"><Icon n="logout"/>Sign out</button>
+          </div>
         </div>
       </div>
+      <button className="mob-fab" aria-label="Open menu" onClick={()=>setSb(s=>!s)}><Icon n="menu" size={18}/></button>
+      <CommandPalette open={cmdOpen} onClose={()=>setCmd(false)} nav={navI} go={go} ctx={ctx} toggleTheme={toggleTheme}/>
       <div className="main">
         {tab==="dash"  &&<Dash ctx={ctx} setTab={setTab} Mob={MobBtn}/>}
         {tab==="loads" &&<LoadBoard ctx={ctx} setTab={setTab} Mob={MobBtn}/>}
@@ -662,7 +1084,7 @@ function MainApp({sess,setSess,logout}){
         {isAdmin&&tab==="perf" &&<Performance ctx={ctx}/>}
         {isAdmin&&tab==="reports"&&<Reports ctx={ctx}/>}
         {tab==="chat"  &&<Chat ctx={ctx}/>}
-        {tab==="leads" &&<Leads isAdmin={isAdmin} myEmail={_auth?.email}/>}
+        {tab==="leads" &&<Leads isAdmin={isAdmin} myEmail={_auth?.email} readOnly={!can("leads")}/>}
         {tab==="board" &&<Leaderboard myName={sess.name}/>}
         {isAdmin&&tab==="sdrperf"&&<SDRPerformance users={users} loads={loads} drivers={drivers}/>}
         {tab==="bl"     &&<Blacklist ctx={ctx}/>}
@@ -687,6 +1109,7 @@ function Dash({ctx,setTab,Mob}){
   const monthStart=new Date(now.getFullYear(),now.getMonth(),1,0,0,0,0);
   const monthEnd=new Date(now.getFullYear(),now.getMonth()+1,0,23,59,59,999);
   const filtered=loads.filter(l=>{
+    if(l.cancelled||l.excl||l.status==="Cancelled"||l.manualStatus==="Cancelled")return false;// cancelled loads are not revenue (still listed on the Load Board)
     if(period==="all")return true;
     if(!l.ts&&!l.date)return false;
     const d=new Date(l.ts||l.date);
@@ -886,12 +1309,13 @@ function LoadBoard({ctx,setTab,Mob}){
   const{loads,setLoads,isAdmin,sess}=ctx;
   // Admins see all loads; dispatchers only see loads where dispatcher===their name
   const myLoads=loads;
-  const[q,sq]=useState("");const[fs,sfs]=useState("All");const[drvF,sdrF]=useState("");const[factF,sfactF]=useState("All");const[editL,setEL]=useState(null);const[openL,setOL]=useState(null);
+  const[q,sq]=useState("");const[fs,sfs]=useState("All");const[drvF,sdrF]=useState("");const[factF,sfactF]=useState("All");const[editL,setEL]=useState(null);const[openL,setOL]=useState(null);const[expL,setExpL]=useState(null);
   const[dateType,setDT]=useState("pu");// "pu" or "dlv"
   const[dateFrom,setDF]=useState("");const[dateTo,setDT2]=useState("");
   const[pickupF,setPF]=useState("");const[deliveryF,setDelF]=useState("");
   const[sortBy,setSB]=useState("submitted");// submitted|pu|dlv
   const openLoad=(id)=>{setOL(id);setTimeout(()=>{const el=document.getElementById("ld-panel");if(el)el.scrollIntoView({behavior:"smooth",block:"start"});},80);};
+  useEffect(()=>{const pick=()=>{const o=window._dosOpen;if(o&&o.type==="load"){window._dosOpen=null;openLoad(o.id);}};pick();window.addEventListener("dos-open",pick);return()=>window.removeEventListener("dos-open",pick);},[]);
   const fl=myLoads.filter(l=>{
     const ql=q.toLowerCase();
     const m=!q||[l.loadNum,l.driver,l.pickup,l.delivery,l.broker,l.dispatcher].some(v=>v?.toLowerCase().includes(ql));
@@ -929,53 +1353,78 @@ function LoadBoard({ctx,setTab,Mob}){
       <select className="si" value={sortBy} onChange={e=>setSB(e.target.value)} style={{width:130}}><option value="submitted">↓ Newest First</option><option value="pu">Sort by PU Date</option><option value="dlv">Sort by DLV Date</option></select>
       {hasFilters&&<button className="btn btn-s btn-sm" onClick={clearAll}>✕ Clear</button>}
     </div>
+    <div style={{display:"flex",gap:6,flexWrap:"wrap",alignItems:"center",margin:"0 0 12px"}}>
+      {[["All","All loads"],...STATUSES.filter(s=>s!=="Cancelled").map(s=>[s,s])].map(([v,lab])=>{const n=v==="All"?myLoads.length:myLoads.filter(l=>l.status===v).length;return <button key={v} className={"btn btn-sm "+(fs===v?"btn-p":"btn-s")} onClick={()=>sfs(v)}>{lab} <span style={{opacity:.7,marginLeft:4}}>{n}</span></button>;})}
+      <span style={{width:1,height:20,background:"var(--b)",margin:"0 4px"}}/>
+      <button className={"btn btn-sm "+(factF==="NO"?"btn-p":"btn-s")} onClick={()=>sfactF(factF==="NO"?"All":"NO")}>Unfactored <span style={{opacity:.7,marginLeft:4}}>{myLoads.filter(l=>l.factoring==="NO").length}</span></button>
+    </div>
     <div className="con">
       {openL&&<div id="ld-panel"><LoadDetail load={loads.find(l=>String(l.id)===String(openL))} onClose={()=>setOL(null)} onUpdate={(id,d)=>ctx.setLoads(loads.map(l=>l.id===id?{...l,...d}:l))} onFile={saveFile}/></div>}
-      <div className="tw"><table><thead><tr>
-        <th>Load #</th><th>Carrier</th><th>Driver</th><th>Broker</th><th>MC</th><th>Pickup</th><th>Delivery</th><th>PU Date</th><th>DLV Date</th><th>Amount</th><th title="Amount ÷ (loaded + deadhead miles)">RPM (incl. DH)</th><th title="Loaded + deadhead miles">Miles (incl. DH)</th><th>Type</th><th>Factor</th><th>POD</th><th>Status</th><th style={{color:"var(--mu)",fontSize:9}}>SUBMITTED</th><th>Notes</th>
+      <div className="tw"><table className="lb-compact"><thead><tr>
+        <th style={{width:28}}></th><th>Load #</th><th>Driver</th><th>Route</th><th>Dates</th><th>Amount</th><th>Status</th>
         {isAdmin&&<th>Disp.</th>}<th></th>
       </tr></thead><tbody>
-        {fl.length===0&&<tr><td colSpan={15} style={{textAlign:"center",padding:28,color:"var(--mu)"}}>No loads found</td></tr>}
+        {fl.length===0&&<tr><td colSpan={9} style={{textAlign:"center",padding:28,color:"var(--mu)"}}>{hasFilters?<>No loads match these filters. <button className="btn btn-s btn-sm" style={{marginLeft:8}} onClick={clearAll}>Clear filters</button></>:"No loads yet. Use Add Load to book your first one."}</td></tr>}
         {fl.map(l=>{
           const tm=totMiles(l);const rpm=tm&&l.amount?(l.amount/tm).toFixed(2):null;// RPM includes deadhead
           const rpmOk=rpm&&parseFloat(rpm)>=(l.loadType==="Reefer"?3:2);
           const podWarn=hasPod(l)&&l.factoring!=="YES";
-          const sts=l.loadType==="Power Only"?PO_ST:STATUSES;
-          return(<tr key={l.id} style={l.cancelled?{opacity:.4,textDecoration:"line-through"}:{}}>
-            <td style={{fontFamily:"monospace",fontSize:11,color:"var(--mu)"}}>{l.loadNum}</td>
-            <td style={{fontSize:11}}>{l.carrier?.split(" ")[0]}</td>
-            <td style={{fontWeight:600}}>{l.driver}</td>
-            <td style={{fontSize:11,color:"var(--blue)",maxWidth:100,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}} title={l.broker||""}>{l.broker||"—"}</td>
-            <td style={{fontSize:10,fontFamily:"monospace",color:"var(--mu)"}}>{l.brokerMC||"—"}</td>
-            <td title={l.pickup}>{l.pickup}</td>
-            <td title={l.delivery}>{l.delivery}</td>
-            <td style={{fontSize:11}}>{l.pu}{l.puTime&&<div style={{fontSize:9,color:"var(--mu)"}}>{l.puTime}</div>}</td>
-            <td style={{fontSize:11}}>{l.dlv}{l.dlvTime&&<div style={{fontSize:9,color:"var(--mu)"}}>{l.dlvTime}</div>}</td>
-            <td style={{color:"var(--green)",fontWeight:700}}>${l.amount?.toLocaleString()}</td>
-            <td style={{color:rpm?(rpmOk?"var(--green)":"var(--red)"):"var(--mu)",fontWeight:600,fontSize:11}}>{rpm?"$"+rpm:"—"}</td>
-            <td style={{fontSize:11,color:"var(--mu)"}}>{tm?tm.toLocaleString():"—"}{parseFloat(l.dh)>0&&<div style={{fontSize:9,opacity:.75}}>{(parseFloat(l.miles)||0).toLocaleString()} + {parseFloat(l.dh).toLocaleString()} DH</div>}</td>
-            <td><span className={"bdg "+(l.loadType==="Power Only"?"bp":l.loadType==="Reefer"?"bb":"bx")} style={{fontSize:9}}>{(l.loadType||"Van").split(" ")[0]}</span></td>
-            <td><span className={"bdg "+(l.factoring==="YES"?"bg":"br")}>{l.factoring}</span></td>
-            <td>{podWarn?<span className="bdg br" style={{fontSize:9,cursor:"help"}} title="POD uploaded — needs factoring!">⚠️ POD!</span>:hasPod(l)?<span className="bdg bg" style={{fontSize:9}}>✓{getPodList(l).length>1?" "+getPodList(l).length+"pg":"POD"}</span>:<span className="bdg bx" style={{fontSize:9}}>—</span>}</td>
-            {(()=>{const as=getAutoStatus(l);const aColor=as==="Delivered"?"bg":as==="In Transit"?"ba":as==="Going to Pickup"?"bb":as==="Cancelled"?"br":"bx";return(
-              <td>{isAdmin
-                ?<div>
-                  <span className={"bdg "+aColor} style={{display:"block",marginBottom:2,fontSize:9}}>{as}</span>
-                  <select style={{background:"var(--sf)",border:"1px solid var(--b)",color:"var(--tx)",fontSize:10,padding:"1px 4px",borderRadius:3,fontFamily:"inherit",width:"100%"}} value={l.manualStatus||""} onChange={e=>upd(l.id,"manualStatus",e.target.value||undefined)}>
-                    <option value="">Auto</option>
-                    {["Going to Pickup","In Transit","Delivered","Cancelled"].map(s=><option key={s} value={s}>{s}</option>)}
-                  </select>
-                </div>
-                :<span className={"bdg "+aColor}>{as}</span>}
-              </td>);})()}
+          const ex=String(expL)===String(l.id);
+          const city=v=>(v||"").split(",")[0]||"—";
+          const as=getAutoStatus(l);const aColor=as==="Delivered"?"bg":as==="In Transit"?"ba":as==="Going to Pickup"?"bb":as==="Cancelled"?"br":"bx";
+          const stop=e=>e.stopPropagation();
+          const D=({k,children})=><div style={{minWidth:0}}><div style={{fontSize:10,fontWeight:700,color:"var(--mu)",textTransform:"uppercase",letterSpacing:.4,marginBottom:2}}>{k}</div><div style={{fontSize:12.5,overflowWrap:"anywhere"}}>{children}</div></div>;
+          return(<React.Fragment key={l.id}>
+          <tr onClick={()=>setExpL(ex?null:l.id)} style={{cursor:"pointer",background:ex?"var(--acc-t)":"",...(l.cancelled?{opacity:.4,textDecoration:"line-through"}:{})}} title="Click to see all details">
+            <td style={{color:"var(--mu)",fontSize:11,textAlign:"center"}}>{ex?"▾":"▸"}</td>
+            <td style={{fontFamily:"monospace",fontSize:11.5}}>{l.loadNum||"—"}{isAdmin&&l.excl&&<span className="bdg bx" style={{fontSize:9,marginLeft:6}} title="Not counted in revenue or invoices">Excluded</span>}{isAdmin&&(l.hideFrom||[]).length>0&&<span className="bdg ba" style={{fontSize:9,marginLeft:6}} title={"Hidden from: "+l.hideFrom.join(", ")}>Hidden</span>}{podWarn&&<span className="bdg br" style={{fontSize:9,marginLeft:6}} title="POD uploaded — needs factoring!">POD!</span>}</td>
+            <td><div style={{fontWeight:700}}>{l.driver}</div><div style={{fontSize:11,color:"var(--mu)"}}>{l.carrier?.split(" ")[0]}</div></td>
+            <td style={{whiteSpace:"nowrap"}}>{city(l.pickup)} → {city(l.delivery)}</td>
+            <td style={{fontSize:11.5,whiteSpace:"nowrap"}}>{l.pu||"—"} → {l.dlv||"—"}</td>
+            <td><div style={{color:"var(--green)",fontWeight:700}}>${l.amount?.toLocaleString()}</div>{rpm&&<div style={{fontSize:10.5,color:rpmOk?"var(--green)":"var(--red)"}}>${rpm}/mi</div>}</td>
+            <td onClick={isAdmin?stop:undefined}>{isAdmin
+              ?<div>
+                <span className={"bdg "+aColor} style={{display:"block",marginBottom:2,fontSize:9}}>{as}</span>
+                <select style={{background:"var(--sf)",border:"1px solid var(--b)",color:"var(--tx)",fontSize:10,padding:"1px 4px",borderRadius:3,fontFamily:"inherit",width:"100%"}} value={l.manualStatus||""} onChange={e=>upd(l.id,"manualStatus",e.target.value||undefined)}>
+                  <option value="">Auto</option>
+                  {["Going to Pickup","In Transit","Delivered","Cancelled"].map(s=><option key={s} value={s}>{s}</option>)}
+                </select>
+              </div>
+              :<span className={"bdg "+aColor}>{as}</span>}
+            </td>
             {isAdmin&&<td style={{fontSize:11,color:"var(--blue)"}}>{l.dispatcher}</td>}
-            <td style={{fontSize:9,color:"var(--mu)",whiteSpace:"nowrap"}}>{l.ts?new Date(l.ts).toLocaleString("en-US",{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"}):l.date||"—"}</td>
-            <td style={{fontSize:10,color:"var(--mu)",maxWidth:120,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}} title={l.notes||""}>{l.notes||"—"}</td>
-            <td><div style={{display:"flex",gap:4}}>
-              <button className="btn btn-s btn-sm" onClick={()=>openLoad(l.id)}>Open</button>
-              {isAdmin&&<><button className="btn btn-s btn-sm" onClick={()=>setEL(l)} title="Edit/Exception">✎</button><button className="btn btn-d btn-sm" onClick={()=>del(l.id)}>✕</button></>}
-            </div></td>
-          </tr>);
+            <td onClick={stop}><button className="btn btn-s btn-sm" onClick={()=>openLoad(l.id)}>Open</button></td>
+          </tr>
+          {ex&&<tr><td colSpan={isAdmin?9:8} style={{background:"var(--sf)",padding:"14px 18px",borderBottom:"2px solid var(--b)"}}>
+            <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(170px,1fr))",gap:"12px 18px"}}>
+              <D k="Carrier">{l.carrier||"—"}</D>
+              <D k="Driver">{l.driver||"—"}</D>
+              <D k="Broker"><span style={{color:"var(--blue)"}}>{l.broker||"—"}</span>{l.brokerMC&&<span style={{color:"var(--mu)",fontFamily:"monospace",fontSize:11}}> · MC {l.brokerMC}</span>}</D>
+              <D k="Pickup">{l.pickup||"—"}<div style={{fontSize:11,color:"var(--mu)"}}>{l.pu||""}{l.puTime?" · "+l.puTime:""}</div></D>
+              <D k="Delivery">{l.delivery||"—"}<div style={{fontSize:11,color:"var(--mu)"}}>{l.dlv||""}{l.dlvTime?" · "+l.dlvTime:""}</div></D>
+              <D k="Amount"><b style={{color:"var(--green)"}}>${l.amount?.toLocaleString()}</b></D>
+              <D k="Miles (incl. deadhead)">{tm?tm.toLocaleString():"—"}{parseFloat(l.dh)>0&&<span style={{fontSize:11,color:"var(--mu)"}}> ({(parseFloat(l.miles)||0).toLocaleString()} + {parseFloat(l.dh).toLocaleString()} DH)</span>}</D>
+              <D k="RPM (incl. deadhead)"><span style={{color:rpm?(rpmOk?"var(--green)":"var(--red)"):"var(--mu)",fontWeight:600}}>{rpm?"$"+rpm:"—"}</span></D>
+              <D k="Type"><span className={"bdg "+(l.loadType==="Power Only"?"bp":l.loadType==="Reefer"?"bb":"bx")}>{l.loadType||"Van"}</span></D>
+              <D k="Factoring"><span className={"bdg "+(l.factoring==="YES"?"bg":"br")}>{l.factoring==="YES"?"Factored":"Not factored"}</span></D>
+              <D k="POD">{podWarn?<span className="bdg br">POD uploaded — needs factoring</span>:hasPod(l)?<span className="bdg bg">✓ {getPodList(l).length} page{getPodList(l).length===1?"":"s"}</span>:<span style={{color:"var(--mu)"}}>Not uploaded</span>}</D>
+              <D k="Dispatcher">{l.dispatcher||"—"}</D>
+              <D k="Submitted">{l.ts?new Date(l.ts).toLocaleString("en-US",{month:"short",day:"numeric",year:"numeric",hour:"2-digit",minute:"2-digit"}):l.date||"—"}</D>
+              <div style={{gridColumn:"1/-1"}}><D k="Notes">{l.notes||<span style={{color:"var(--mu)"}}>—</span>}</D></div>
+            </div>
+            {isAdmin&&<div style={{marginTop:12,padding:"10px 12px",border:"1px dashed var(--b)",borderRadius:8,display:"flex",gap:10,flexWrap:"wrap",alignItems:"center",background:"var(--card)"}}>
+              <label style={{display:"flex",alignItems:"center",gap:6,fontSize:12.5,cursor:"pointer",fontWeight:600}}><input type="checkbox" checked={!!l.excl} onChange={e=>upd(l.id,"excl",e.target.checked||undefined)}/>Exclude from revenue & invoices</label>
+              <span style={{width:1,height:20,background:"var(--b)"}}/>
+              <span style={{fontSize:12,color:"var(--mu)",fontWeight:600}}>Show to:</span>
+              <span className="bdg bp" title="Admins always see every load">Admin ✓</span>
+              {[["dispatcher","Dispatcher"],["sdr","SDR"],["carrier","Carrier"]].map(([r,lab])=>{const on=!hiddenFrom(l,r);return<button key={r} className={"btn btn-sm "+(on?"btn-p":"btn-s")} title={on?"Click to hide this load from "+lab+"s":"Click to show this load to "+lab+"s"} onClick={()=>{const h=(l.hideFrom||[]).filter(x=>x!==r);const nx=on?[...h,r]:h;upd(l.id,"hideFrom",nx.length?nx:undefined);}}>{on?"✓ ":"✕ "}{lab}</button>;})}
+            </div>}
+            <div style={{display:"flex",gap:6,marginTop:12}}>
+              <button className="btn btn-p btn-sm" onClick={()=>openLoad(l.id)}>Open load (documents, notes)</button>
+              {isAdmin&&<><button className="btn btn-s btn-sm" onClick={()=>setEL(l)}>✎ Edit</button><button className="btn btn-d btn-sm" onClick={()=>del(l.id)}>✕ Delete</button></>}
+            </div>
+          </td></tr>}
+          </React.Fragment>);
         })}
       </tbody></table></div>
     </div>
@@ -1241,7 +1690,7 @@ function AddLoad({ctx,setTab,Mob}){
   const[rcText,srt]=useState("");
   const ts=nowTS();
   const cObj=carriers.find(c=>c.name===f.carrier);
-  const drvs=cObj?drivers.filter(d=>d.carrier===f.carrier):[];
+  const drvs=cObj?drivers.filter(d=>d.carrier===f.carrier&&(!d.inactive||d.name===f.driver)):[];
   const isPO=f.loadType==="Power Only";
   const set=(k,v)=>{
     if(k==="broker"&&f.carrier){const hit=cObj?.bl?.find(b=>{const bn=typeof b==="string"?b:(b.name||"");const bmc=typeof b==="string"?"":b.mc||"";return (bn.toLowerCase().includes(v.toLowerCase())&&v.length>2)||(bmc&&bmc===v.trim());});sw(hit?"⛔ \""+v+"\" is BLACKLISTED for "+f.carrier+"!":" ");}
@@ -1548,8 +1997,8 @@ Return ONLY the JSON object.`;
             </div>
             <div style={{fontSize:10,fontWeight:700,color:"var(--amb)",letterSpacing:".5px",marginBottom:10}}>MANUAL — not on rate con</div>
             <div className="fg">
-              <div className="fl"><label>Carrier *</label><select value={f.carrier} onChange={e=>set("carrier",e.target.value)}><option value="">— Select Carrier —</option>{carriers.map(c=><option key={c.id} value={c.name}>{c.name}</option>)}</select></div>
-              <div className="fl"><label>Driver *{!f.carrier&&<span style={{color:"var(--mu)",textTransform:"none",letterSpacing:0,fontWeight:400,fontSize:9}}> (select carrier first)</span>}</label><select key={"drv-sel-"+f.carrier} value={f.driver} onChange={e=>set("driver",e.target.value)}><option value="">— Select Driver —</option>{(f.carrier?drivers.filter(d=>d.carrier===f.carrier):drivers).map(d=><option key={d.id} value={d.name}>{d.name}{!f.carrier?" — "+d.carrier.split(" ")[0]:""}</option>)}</select></div>
+              <div className="fl"><label>Carrier *</label><select value={f.carrier} onChange={e=>set("carrier",e.target.value)}><option value="">— Select Carrier —</option>{carriers.filter(c=>!c.inactive||c.name===f.carrier).map(c=><option key={c.id} value={c.name}>{c.name}</option>)}</select></div>
+              <div className="fl"><label>Driver *{!f.carrier&&<span style={{color:"var(--mu)",textTransform:"none",letterSpacing:0,fontWeight:400,fontSize:9}}> (select carrier first)</span>}</label><select key={"drv-sel-"+f.carrier} value={f.driver} onChange={e=>set("driver",e.target.value)}><option value="">— Select Driver —</option>{(f.carrier?drivers.filter(d=>d.carrier===f.carrier):drivers).filter(d=>!drvInactive(d,carriers)||d.name===f.driver).map(d=><option key={d.id} value={d.name}>{d.name}{!f.carrier?" — "+d.carrier.split(" ")[0]:""}</option>)}</select></div>
               <div className="fl"><label>Deadhead Miles</label><input type="number" value={f.dh} onChange={e=>set("dh",e.target.value)}/></div>
               {(parseFloat(f.miles)||0)+(parseFloat(f.dh)||0)>0&&<div className="fl s2" style={{background:"rgba(240,165,0,.06)",border:"1px solid rgba(240,165,0,.2)",borderRadius:7,padding:"8px 12px",display:"flex",alignItems:"center",gap:12}}>
                 <div style={{fontSize:10,color:"var(--mu)",textTransform:"uppercase",fontWeight:700}}>Total Miles</div>
@@ -1577,22 +2026,25 @@ Return ONLY the JSON object.`;
 }
 
 // CSV IMPORT
+const csvNum=v=>{const n=parseFloat(String(v||"").replace(/[$,\s]/g,""));return isNaN(n)?null:n;};
 function CSVImport({ctx,setTab}){
   const[prev,sp]=useState([]);const[err,se]=useState("");const[done,sd]=useState(false);
   const hf=e=>{
     const file=e.target.files[0];if(!file)return;
     const r=new FileReader();r.onload=ev=>{
       try{
-        const lines=ev.target.result.split("\n").filter(l=>l.trim());
-        const hdrs=lines[0].split(",").map(h=>h.trim().replace(/"/g,"").toLowerCase());
-        const rows=lines.slice(1).map(line=>{const vals=line.split(",").map(v=>v.trim().replace(/"/g,""));const o={};hdrs.forEach((h,i)=>{o[h]=vals[i]||""});return o}).filter(r=>r["load number"]||r["load #"]||r["loadnum"]);
+        // Proper CSV reading (uses the same reader as the Leads import): handles "Reno, NV", "" quotes, Windows line endings
+        const table=parseCSV(ev.target.result);
+        if(table.length<2)throw new Error("empty");
+        const hdrs=table[0].map(h=>h.trim().toLowerCase());
+        const rows=table.slice(1).map(vals=>{const o={};hdrs.forEach((h,i)=>{o[h]=(vals[i]||"").trim()});return o}).filter(r=>r["load number"]||r["load #"]||r["loadnum"]);
         sp(rows);se("");
       }catch(e){se("Could not parse CSV.")}
     };r.readAsText(file);
   };
   const doImport=()=>{
     const ts=nowTS();
-    const mapped=prev.map(r=>({id:Date.now()+Math.random(),ts,date:ts.slice(0,10),loadNum:r["load number"]||r["load #"]||r["loadnum"]||"",carrier:r["carrier name"]||r["carrier"]||"",driver:r["driver name"]||r["driver"]||"",pickup:r["pick up city/state"]||r["pickup"]||"",delivery:r["delivery city/state"]||r["delivery"]||"",pu:r["pick up date"]||r["pickup date"]||"",dlv:r["delivery date"]||"",amount:parseFloat(r["amount"])||0,miles:parseFloat(r["# of miles"]||r["miles"])||null,dh:0,factoring:r["factoring?"]||"YES",status:"Delivered",dispatcher:r["dispatcher name"]||r["dispatcher"]||"",broker:r["brokerage name"]||r["broker"]||"",brokerMC:r["broker mc"]||"",brokerEmail:r["broker email"]||"",brokerPhone:r["broker number"]||"",notes:r["comments"]||"",loadType:"Dry Van",pod:"",rateCon:"",exNote:"",cancelled:false,pct:parseFloat(r["percentage"])||3}));
+    const mapped=prev.map(r=>({id:Date.now()+Math.random(),ts,date:ts.slice(0,10),loadNum:r["load number"]||r["load #"]||r["loadnum"]||"",carrier:r["carrier name"]||r["carrier"]||"",driver:r["driver name"]||r["driver"]||"",pickup:r["pick up city/state"]||r["pickup"]||"",delivery:r["delivery city/state"]||r["delivery"]||"",pu:r["pick up date"]||r["pickup date"]||"",dlv:r["delivery date"]||"",amount:csvNum(r["amount"])||0,miles:csvNum(r["# of miles"]||r["miles"]),dh:0,factoring:r["factoring?"]||"YES",status:"Delivered",dispatcher:r["dispatcher name"]||r["dispatcher"]||"",broker:r["brokerage name"]||r["broker"]||"",brokerMC:r["broker mc"]||"",brokerEmail:r["broker email"]||"",brokerPhone:r["broker number"]||"",notes:r["comments"]||"",loadType:"Dry Van",pod:"",rateCon:"",exNote:"",cancelled:false,pct:csvNum(r["percentage"])??3}));
     ctx.setLoads([...ctx.loads,...mapped]);sd(true);
   };
   return(<>
@@ -1983,7 +2435,7 @@ function Invoices({ctx}){
   const invNum="INV-"+String(((invoices||[]).length+1)).padStart(6,"0");
 
   // Delivered loads not yet invoiced
-  const delivered=loads.filter(l=>(getAutoStatus(l)==="Delivered"||l.status==="Delivered")&&!l.cancelled);
+  const delivered=loads.filter(l=>(getAutoStatus(l)==="Delivered"||l.status==="Delivered")&&!l.cancelled&&!l.excl);
   const alreadyInvoiced=new Set((invoices||[]).flatMap(i=>i.loadIds||[]));
   const available=delivered.filter(l=>!alreadyInvoiced.has(l.id));
   const shown=(carrFilter==="ALL"?available:available.filter(l=>l.carrier===carrFilter)).filter(l=>{
@@ -2052,7 +2504,7 @@ function Invoices({ctx}){
     const sep=" \u2013 ";
     const dateRangeStr=loadDates.length?loadDates[0].slice(5).replace("-","/")+sep+loadDates[loadDates.length-1].slice(5).replace("-","/"):"";
     const cols=["DATE","LOAD #","ROUTE",...(showDriver?["DRIVER"]:[]),...(showMiles?["MILES"]:[]),"LOAD AMT","DISPATCH FEE"];
-    const TH=({h})=><th style={{padding:"8px 12px",textAlign:"left",color:"#fff",fontSize:11,fontWeight:700}}>{h}</th>;
+    const TH=({h})=><th style={{padding:"8px 12px",textAlign:"left",color:"#fff",background:"#1a2f5e",fontSize:11,fontWeight:700,position:"static"}}>{h}</th>;
     const Footer=()=><div style={{borderTop:"2px solid #1a2f5e",padding:"10px 32px",display:"flex",justifyContent:"center",gap:16,fontSize:10,color:"#888",marginTop:8}}><span>vesselsolutions.io</span><span>•</span><span>Professional Logistics Solutions</span><span>•</span><span>Thank you for your business!</span></div>;
     return(
       <div>
@@ -2074,8 +2526,8 @@ function Invoices({ctx}){
             const isSingle=carrKeys.length===1;
             return(
               <div key={carr} style={{background:"#fff",color:"#111",fontFamily:"Arial,sans-serif",maxWidth:860,margin:"0 auto",fontSize:13,pageBreakAfter:"always"}}>
-                {/* Page header */}
-                <div style={{background:"#1a2f5e",padding:"20px 32px",display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+                {/* Page header — first page only */}
+                {ci===0&&<div style={{background:"#1a2f5e",padding:"20px 32px",display:"flex",justifyContent:"space-between",alignItems:"center"}}>
                   <div style={{display:"flex",alignItems:"center",gap:10}}>
                     <div style={{background:"#fff",borderRadius:5,padding:"4px 9px",fontWeight:900,fontSize:17,color:"#1a2f5e"}}>VS</div>
                     <div style={{color:"#fff",fontWeight:700,fontSize:15}}>Vessel Solutions</div>
@@ -2085,7 +2537,7 @@ function Invoices({ctx}){
                     <div style={{color:"rgba(255,255,255,.7)",fontSize:11,marginTop:2}}>Page {ci+1} of {totalPages} • {carr.split(" ").slice(0,2).join(" ")}</div>
                     <div style={{color:"rgba(255,255,255,.7)",fontSize:11}}>info@vesselsolutions.io • +1 (484) 568-3212</div>
                   </div>
-                </div>
+                </div>}
                 {/* Meta bar — first page only */}
                 {ci===0&&<div style={{background:"#f8f9fc",borderBottom:"1px solid #e0e4ef",padding:"13px 32px",display:"flex",gap:22,flexWrap:"wrap"}}>
                   {[["INVOICE DATE",todayStr],["DUE DATE",todayStr],["GRAND LOAD","$"+tot.toLocaleString()],...carrKeys.map(c=>[c.split(" ")[0].toUpperCase()+" DISPATCH","$"+(+(byCarr[c].tot*(pct/100)).toFixed(2)).toLocaleString()]),["GRAND DISPATCH","$"+fee.toFixed(2)]].map(([l,v])=>(
@@ -2127,7 +2579,7 @@ function Invoices({ctx}){
                     <div style={{padding:"8px 14px",borderBottom:"2px solid #1a2f5e"}}><span style={{fontWeight:700,color:"#1a2f5e",fontSize:13}}>PAYMENT METHOD</span></div>
                     <div style={{padding:"12px 14px",fontSize:12,lineHeight:2}}>
                       <div><span style={{color:"#888",display:"inline-block",width:80}}>Platform:</span><strong>Zelle</strong></div>
-                      <div><span style={{color:"#888",display:"inline-block",width:80}}>Send to:</span><strong style={{color:"#2563eb"}}>Omanzalawy@ascoveragesolutions.com</strong></div>
+                      <div><span style={{color:"#888",display:"inline-block",width:80}}>Send to:</span><strong style={{color:"#2563eb"}}>Info@vesselsolutions.io</strong></div>
                       <div><span style={{color:"#888",display:"inline-block",width:80}}>Reference:</span><strong>{carr.split(" ")[0]} — {monthYear}</strong></div>
                       <div><span style={{color:"#888",display:"inline-block",width:80}}>Due Date:</span><strong>{todayStr}</strong></div>
                     </div>
@@ -2145,21 +2597,10 @@ function Invoices({ctx}){
           {/* Summary page — multi-carrier only */}
           {carrKeys.length>1&&(
             <div style={{background:"#fff",color:"#111",fontFamily:"Arial,sans-serif",maxWidth:860,margin:"0 auto",fontSize:13}}>
-              <div style={{background:"#1a2f5e",padding:"20px 32px",display:"flex",justifyContent:"space-between",alignItems:"center"}}>
-                <div style={{display:"flex",alignItems:"center",gap:10}}>
-                  <div style={{background:"#fff",borderRadius:5,padding:"4px 9px",fontWeight:900,fontSize:17,color:"#1a2f5e"}}>VS</div>
-                  <div style={{color:"#fff",fontWeight:700,fontSize:15}}>Vessel Solutions</div>
-                </div>
-                <div style={{textAlign:"right"}}>
-                  <div style={{color:"#fff",fontSize:26,fontWeight:900,letterSpacing:"2px"}}>INVOICE</div>
-                  <div style={{color:"rgba(255,255,255,.7)",fontSize:11,marginTop:2}}>Page {totalPages} of {totalPages} • Summary & Payment</div>
-                  <div style={{color:"rgba(255,255,255,.7)",fontSize:11}}>info@vesselsolutions.io • +1 (484) 568-3212</div>
-                </div>
-              </div>
               <div style={{padding:"28px 32px"}}>
                 <div style={{fontSize:13,fontWeight:700,color:"#1a2f5e",borderBottom:"2px solid #1a2f5e",paddingBottom:8,marginBottom:16,textTransform:"uppercase",letterSpacing:"1px"}}>Invoice Summary</div>
                 <table style={{width:"100%",borderCollapse:"collapse",border:"1px solid #e0e4ef"}}>
-                  <thead><tr style={{background:"#1a2f5e"}}>{["CLIENT","LOADS","LOAD TOTAL","DISPATCH TOTAL"].map(h=><th key={h} style={{padding:"10px 14px",textAlign:"left",color:"#fff",fontSize:11,fontWeight:700}}>{h}</th>)}</tr></thead>
+                  <thead><tr style={{background:"#1a2f5e"}}>{["CLIENT","LOADS","LOAD TOTAL","DISPATCH TOTAL"].map(h=><th key={h} style={{padding:"10px 14px",textAlign:"left",color:"#fff",background:"#1a2f5e",fontSize:11,fontWeight:700,position:"static"}}>{h}</th>)}</tr></thead>
                   <tbody>{carrKeys.map((carr,i)=>{
                     const cFee=+(byCarr[carr].tot*(pct/100)).toFixed(2);
                     return(<tr key={carr} style={{background:i%2===0?"#fff":"#f8f9fc",borderBottom:"1px solid #e8ecf5"}}>
@@ -2186,7 +2627,7 @@ function Invoices({ctx}){
                   <div style={{padding:"8px 14px",borderBottom:"2px solid #1a2f5e"}}><span style={{fontWeight:700,color:"#1a2f5e",fontSize:13}}>PAYMENT METHOD</span></div>
                   <div style={{padding:"12px 14px",fontSize:12,lineHeight:2}}>
                     <div><span style={{color:"#888",display:"inline-block",width:80}}>Platform:</span><strong>Zelle</strong></div>
-                    <div><span style={{color:"#888",display:"inline-block",width:80}}>Send to:</span><strong style={{color:"#2563eb"}}>Omanzalawy@ascoveragesolutions.com</strong></div>
+                    <div><span style={{color:"#888",display:"inline-block",width:80}}>Send to:</span><strong style={{color:"#2563eb"}}>Info@vesselsolutions.io</strong></div>
                     <div><span style={{color:"#888",display:"inline-block",width:80}}>Reference:</span><strong>{invoiceCarrier} — {monthYear}</strong></div>
                     <div><span style={{color:"#888",display:"inline-block",width:80}}>Due Date:</span><strong>{todayStr}</strong></div>
                   </div>
@@ -2214,11 +2655,7 @@ function Invoices({ctx}){
   };
 
   const InvTable=({list,showSubmit,showReturn})=>(
-    (mob?<div>{inv.map(i=><div key={i.num} className="card" style={{padding:12,marginBottom:10}}>
-          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}><b style={{fontFamily:"monospace"}}>{i.num}</b><span className={"bdg "+(i.paid?"bg":"ba")}>{i.paid?"Paid":"Open"}</span></div>
-          <div style={{fontSize:11,color:"var(--mu)"}}>{i.date}{i.shared?" · your share of a combined invoice":""}</div>
-          {cgrid(<>{kv("Loads",i.loads)}{kv("Load total",fmt0(Number(i.loadTotal)||0))}{kv("Fee "+i.pct+"%",fmt(Number(i.amount)||0),"var(--amb)")}</>)}
-        </div>)}</div>:<div className="tw"><table><thead><tr><th>Invoice #</th><th>Carrier(s)</th><th>Loads</th><th>Load Total</th><th>Fee</th><th>Date</th>{showSubmit&&<th>Submitted</th>}{showReturn&&<th>Returned</th>}<th>Received</th><th></th></tr></thead>
+    (<div className="tw"><table><thead><tr><th>Invoice #</th><th>Carrier(s)</th><th>Loads</th><th>Load Total</th><th>Fee</th><th>Date</th>{showSubmit&&<th>Submitted</th>}{showReturn&&<th>Returned</th>}<th>Received</th><th></th></tr></thead>
     <tbody>{list.length===0&&<tr><td colSpan={10} style={{textAlign:"center",padding:20,color:"var(--mu)"}}>None yet</td></tr>}
     {list.map(i=>(
       <tr key={i.id}>
@@ -2409,83 +2846,130 @@ function Invoices({ctx}){
 
 
 // DAILY OPS
+// A driver is hidden everywhere (Daily Ops, Drivers list, Add Load) when it, or its carrier, is marked inactive. Nothing is deleted.
+const drvInactive=(d,carriers)=>!!(d&&d.inactive)||!!(((carriers||[]).find(c=>c.name===(d&&d.carrier)))||{}).inactive;
+const OPS_GROUPS=[
+  {k:"empty",l:"Empty — needs a load",short:"Empty",c:"var(--green)",bg:"rgba(22,163,74,.12)"},
+  {k:"soon",l:"Empty soon — delivers today or tomorrow",short:"Empty soon",c:"var(--amb)",bg:"rgba(217,119,6,.12)"},
+  {k:"pickup",l:"Going to pickup",short:"Going to pickup",c:"var(--blue)",bg:"rgba(37,99,235,.12)"},
+  {k:"loaded",l:"Loaded — in transit",short:"Loaded",c:"var(--pur)",bg:"rgba(124,58,237,.12)"},
+  {k:"amazon",l:"Amazon contract",short:"Amazon",c:"#ea580c",bg:"rgba(234,88,12,.12)"},
+  {k:"off",l:"Home time / off",short:"Home / off",c:"var(--mu)",bg:"var(--hover)"},
+];
+// Values kept compatible with the old override list ("Empty / Available","Going to Pickup","In Transit","Off")
+const OPS_MANUAL=[["","Automatic (from Load Board)"],["Empty / Available","Empty"],["Going to Pickup","Going to pickup"],["In Transit","Loaded"],["Amazon","Amazon contract"],["Off","Home time / off"]];
 function DailyOps({ctx}){
-  const{drivers,carriers,loads,ops,setOps,users,setUsers,isAdmin}=ctx;
-  const today=new Date().toLocaleDateString("en-US",{weekday:"long",year:"numeric",month:"long",day:"numeric"});
-  const[localOps,setLocalOps]=useState(ops);
+  const{drivers,carriers,loads,ops,setOps,users,setUsers,isAdmin,sess}=ctx;
+  const now=new Date();
+  const today=now.toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric"});
+  const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+  const tmr=iso(new Date(now.getFullYear(),now.getMonth(),now.getDate()+1));
+  const[q,sq]=useState("");const[grp,sg]=useState("all");const[disp,sd]=useState("all");const[carr,sc]=useState("all");
+  const[edit,setEdit]=useState(null);const[draft,setDraft]=useState({});
   const[notes,sn]=useState(()=>{try{return localStorage.getItem("vs4_ops_notes")||""}catch{return ""}});
-  const[saved,setSaved]=useState(true);
-  React.useEffect(()=>{setLocalOps(ops);},[ops]);
-  const upd=(id,k,v)=>{setLocalOps(prev=>({...prev,[id]:{...(prev[id]||{}),[k]:v}}));setSaved(false);};
-  const saveAll=()=>{setOps(localOps);try{localStorage.setItem("vs4_ops_notes",notes)}catch{};setSaved(true);};
   const assignDriver=(drvName,dispName,type)=>{
     const updated=users.map(u=>({...u,permDrv:(u.permDrv||[]).filter(n=>n!==drvName),tempDrv:(u.tempDrv||[]).filter(n=>n!==drvName)}));
     if(dispName&&type){const idx=updated.findIndex(u=>u.name===dispName);if(idx>=0){if(type==="perm")updated[idx]={...updated[idx],permDrv:[...(updated[idx].permDrv||[]),drvName]};else updated[idx]={...updated[idx],tempDrv:[...(updated[idx].tempDrv||[]),drvName]};}}
     setUsers(updated);
   };
   const getAssigned=(name)=>{const u=users?.find(u=>(u.permDrv||[]).includes(name)||(u.tempDrv||[]).includes(name));if(!u)return null;return{user:u,isPerm:(u.permDrv||[]).includes(name)};};
-  const getDriverStatus=(name)=>{
-    const al=loads.filter(l=>(l.driver||"").toLowerCase()===name.toLowerCase()).find(l=>{const s=getAutoStatus(l);return s==="Going to Pickup"||s==="In Transit";});
-    if(al)return{status:getAutoStatus(al),load:al};
-    const last=loads.filter(l=>(l.driver||"").toLowerCase()===name.toLowerCase()&&getAutoStatus(l)==="Delivered").sort((a,b)=>new Date(b.dlv||0)-new Date(a.dlv||0))[0];
-    return{status:"Empty / Available",load:null,lastDlv:last||null};
-  };
-  const byCarr={};carriers.forEach(c=>{byCarr[c.name]=drivers.filter(d=>d.carrier===c.name)});
-  const stC=(s)=>s==="In Transit"?"var(--amb)":s==="Going to Pickup"?"var(--blue)":s==="Empty / Available"?"var(--green)":"var(--mu)";
-  const stB=(s)=>s==="In Transit"?"rgba(245,158,11,.12)":s==="Going to Pickup"?"rgba(59,130,246,.12)":s==="Empty / Available"?"rgba(34,197,94,.12)":"transparent";
-  const inp={fontSize:11,padding:"3px 8px",background:"var(--sf)",border:"1px solid var(--b)",borderRadius:4,color:"var(--tx)",width:"100%",fontFamily:"inherit"};
+  const fmtD=s=>{if(!s)return"";const d=new Date(s+"T12:00");return isNaN(d)?s:d.toLocaleDateString("en-US",{month:"short",day:"numeric"});};
+  const daysSince=s=>{if(!s)return null;const d=new Date(s+"T12:00");if(isNaN(d))return null;return Math.max(0,Math.floor((now-d)/86400000));};
+  const city=s=>(s||"").split(",").slice(0,2).join(",").trim();
+  const opsObj=ops&&typeof ops==="object"&&!Array.isArray(ops)?ops:{};
+  const active=drivers.filter(d=>!drvInactive(d,carriers));
+  const hidden=drivers.length-active.length;
+  const rows=active.map(d=>{
+    const o=opsObj[d.id]||{};
+    const nm=(d.name||"").toLowerCase();
+    const mine=loads.filter(l=>(l.driver||"").toLowerCase()===nm&&!l.cancelled&&!l.excl);
+    const act=mine.map(l=>({l,s:getAutoStatus(l)})).filter(x=>x.s==="Going to Pickup"||x.s==="In Transit");
+    const cur=act.find(x=>x.s==="In Transit")||act.sort((x,y)=>(x.l.pu||"").localeCompare(y.l.pu||""))[0];
+    const hasNext=act.some(x=>x!==cur&&x.s==="Going to Pickup");
+    const last=mine.filter(l=>getAutoStatus(l)==="Delivered").sort((x,y)=>(y.dlv||"").localeCompare(x.dlv||""))[0];
+    const m=o.status;let g;
+    if(m==="Amazon")g="amazon";else if(m==="Off")g="off";else if(m==="Empty / Available")g="empty";else if(m==="Going to Pickup")g="pickup";else if(m==="In Transit")g="loaded";
+    else if(!cur)g="empty";else if(cur.s==="Going to Pickup")g="pickup";else g=(cur.l.dlv&&cur.l.dlv<=tmr&&!hasNext)?"soon":"loaded";
+    return{d,o,g,load:cur&&cur.l,hasNext,last,manual:!!m,asgn:getAssigned(d.name)};
+  });
+  const G=Object.fromEntries(OPS_GROUPS.map(x=>[x.k,x]));
+  const canEdit=r=>isAdmin||(r.asgn&&r.asgn.user.name===sess.name);
+  const ql=q.trim().toLowerCase();
+  const shown=rows.filter(r=>(grp==="all"||r.g===grp)&&(carr==="all"||r.d.carrier===carr)
+    &&(disp==="all"||(disp==="none"?!r.asgn:(r.asgn&&r.asgn.user.name===disp)))
+    &&(!ql||[r.d.name,r.d.truck,r.d.carrier,r.d.phone,r.asgn&&r.asgn.user.name,r.o.loc,r.o.dest,r.o.lt,r.load&&r.load.pickup,r.load&&r.load.delivery,r.load&&r.load.loadNum,r.last&&r.last.delivery].some(v=>v&&String(v).toLowerCase().includes(ql))));
+  const count=k=>rows.filter(r=>r.g===k).length;
+  const staff=users.filter(u=>u.role==="dispatcher"||u.role==="admin");
+  const actCarr=carriers.filter(c=>!c.inactive);
+  const filtered=q||grp!=="all"||disp!=="all"||carr!=="all";
+  const startEdit=r=>{setEdit(r.d.id);setDraft({status:r.o.status||"",loc:r.o.loc||"",dest:r.o.dest||"",lt:r.o.lt||""});};
+  const saveEdit=r=>{setOps({...opsObj,[r.d.id]:{...(opsObj[r.d.id]||{}),...draft,upd:new Date().toISOString(),by:sess.name}});setEdit(null);};
+  const Card=r=>{const g=G[r.g];const L=r.load;const ed=edit===r.d.id;const ds=r.last?daysSince(r.last.dlv):null;
+    return(<div key={r.d.id} className="card ops-card" style={{padding:12,borderLeft:"4px solid "+g.c,display:"flex",flexDirection:"column",gap:6,margin:0}}>
+      <div style={{display:"flex",justifyContent:"space-between",gap:8,alignItems:"flex-start"}}>
+        <div style={{minWidth:0}}><div style={{fontWeight:700,fontSize:14}}>{r.d.name}</div>
+          <div style={{fontSize:12,color:"var(--mu)"}}>{[r.d.truck?"Truck "+r.d.truck:"",r.d.carrier].filter(Boolean).join(" · ")}</div></div>
+        <span style={{fontSize:11,fontWeight:700,color:g.c,background:g.bg,padding:"3px 10px",borderRadius:20,whiteSpace:"nowrap"}}>{g.short}</span>
+      </div>
+      <div style={{fontSize:12.5,lineHeight:1.55}}>
+        {r.g==="empty"&&<>
+          {r.last?<div>Empty since <b>{fmtD(r.last.dlv)}</b>{ds!==null&&<span style={{color:ds>=2?"var(--red)":"var(--mu)",fontWeight:ds>=2?700:400}}>{" · "+(ds===0?"today":ds+" day"+(ds>1?"s":""))}</span>}</div>:<div style={{color:"var(--mu)"}}>No loads on record yet</div>}
+          <div>{"📍 "}{r.o.loc||(r.last?city(r.last.delivery)+" (last delivery)":"Location not set")}</div>
+        </>}
+        {L&&(r.g==="pickup"||r.g==="loaded"||r.g==="soon")&&<>
+          <div><b>{L.loadNum}</b>{" · "+city(L.pickup)+" → "+city(L.delivery)}</div>
+          <div style={{color:"var(--mu)"}}>{r.g==="pickup"?"Pickup "+fmtD(L.pu)+(L.puTime?" "+L.puTime:""):"Delivers "+fmtD(L.dlv)+(L.dlvTime?" "+L.dlvTime:"")}{r.hasNext&&r.g!=="pickup"?" · next load booked":""}</div>
+        </>}
+        {(r.g==="amazon"||r.g==="off"||(r.manual&&!L&&r.g!=="empty"))&&r.o.loc&&<div>{"📍 "+r.o.loc}</div>}
+        {r.o.dest&&<div style={{color:"var(--sub)"}}>Wants to go: <b>{r.o.dest}</b></div>}
+        {r.o.lt&&<div style={{color:"var(--sub)",fontStyle:"italic"}}>{"“"+r.o.lt+"”"}</div>}
+      </div>
+      <div style={{display:"flex",alignItems:"center",gap:6,flexWrap:"wrap",marginTop:"auto"}}>
+        {r.asgn?<span className="bdg bx" title={r.asgn.isPerm?"Permanent dispatcher":"Temporary dispatcher"}>{r.asgn.user.name}{r.asgn.isPerm?"":" (temp)"}</span>:<span style={{fontSize:11,color:"var(--mu)"}}>No dispatcher</span>}
+        {r.manual&&<span style={{fontSize:10.5,color:"var(--mu)"}} title="Status was set by hand; choose Automatic to follow the Load Board again">set by hand</span>}
+        <span style={{marginLeft:"auto"}}/>
+        {r.d.phone&&<a href={"tel:"+r.d.phone} style={{fontSize:12,color:"var(--blue)",textDecoration:"none"}}>{r.d.phone}</a>}
+        {canEdit(r)&&!ed&&<button className="btn btn-s btn-sm" onClick={()=>startEdit(r)}>Update</button>}
+      </div>
+      {ed&&<div style={{borderTop:"1px solid var(--b)",paddingTop:8,display:"grid",gap:2}}>
+        <div className="fl"><label>Status</label><select value={draft.status} onChange={e=>setDraft(x=>({...x,status:e.target.value}))}>{OPS_MANUAL.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></div>
+        <div className="fl"><label>Where is the truck now</label><input value={draft.loc} placeholder="City, State" onChange={e=>setDraft(x=>({...x,loc:e.target.value}))}/></div>
+        <div className="fl"><label>Wants to go</label><input value={draft.dest} placeholder="e.g. TX, or home to IL" onChange={e=>setDraft(x=>({...x,dest:e.target.value}))}/></div>
+        <div className="fl"><label>Note</label><input value={draft.lt} placeholder="Anything the team should know" onChange={e=>setDraft(x=>({...x,lt:e.target.value}))}/></div>
+        {isAdmin&&<div className="fl"><label>Dispatcher</label><select value={r.asgn?.user?.name||""} onChange={e=>assignDriver(r.d.name,e.target.value,e.target.value?(r.asgn&&!r.asgn.isPerm?"temp":"perm"):"")}><option value="">— No dispatcher —</option>{staff.map(u=><option key={u.id} value={u.name}>{u.name}</option>)}</select></div>}
+        {isAdmin&&r.asgn&&<div style={{display:"flex",gap:6,marginBottom:4}}>
+          <button className={"btn btn-sm "+(r.asgn.isPerm?"btn-p":"btn-s")} onClick={()=>assignDriver(r.d.name,r.asgn.user.name,"perm")}>Permanent</button>
+          <button className={"btn btn-sm "+(!r.asgn.isPerm?"btn-p":"btn-s")} onClick={()=>assignDriver(r.d.name,r.asgn.user.name,"temp")}>Temporary</button></div>}
+        <div style={{display:"flex",gap:6,justifyContent:"flex-end"}}><button className="btn btn-s btn-sm" onClick={()=>setEdit(null)}>Cancel</button><button className="btn btn-p btn-sm" onClick={()=>saveEdit(r)}>Save</button></div>
+      </div>}
+    </div>);};
   return(<>
-    <div className="tb">
-      <div><div className="pt">Daily Ops Plan</div><div className="ps">{today}</div></div>
-      {isAdmin&&<button className="btn btn-p" onClick={saveAll} style={{opacity:saved?.5:1,padding:"8px 20px"}}>{saved?"✓ Saved":"💾 Save Changes"}</button>}
-    </div>
+    <div className="tb"><div><div className="pt">Daily Ops Plan</div><div className="ps">{today} · {active.length} active truck{active.length===1?"":"s"}{hidden?" · "+hidden+" inactive hidden":""}</div></div></div>
     <div className="con">
-      <div className="al ali" style={{marginBottom:14}}>🔄 Auto-synced with Load Board.</div>
-      {Object.entries(byCarr).map(([carr,drvs])=>(
-        <div key={carr} style={{marginBottom:20}}>
-          <div style={{fontSize:10,fontWeight:700,color:"var(--amb)",textTransform:"uppercase",letterSpacing:".5px",padding:"7px 12px",background:"rgba(245,158,11,.06)",border:"1px solid rgba(245,158,11,.15)",borderRadius:"8px 8px 0 0",borderBottom:"none"}}>🏢 {carr}</div>
-          <div className="tw" style={{borderRadius:"0 0 8px 8px"}}><table><thead><tr>
-            <th>Driver</th><th>Status</th><th>Active Load</th><th>Route</th><th>Assigned To</th>
-            <th>Location</th><th>Destination</th><th>Notes</th>
-            {isAdmin&&<th>Override</th>}
-            {isAdmin&&<th>Assign</th>}
-          </tr></thead>
-          <tbody>{drvs.map(d=>{
-            const o=localOps[d.id]||{};
-            const ds=getDriverStatus(d.name);
-            const dispSt=o.status||ds.status;
-            const al=ds.load;
-            const asgn=getAssigned(d.name);
-            return(
-              <tr key={d.id} style={{background:dispSt==="Empty / Available"?"rgba(34,197,94,.03)":dispSt==="In Transit"?"rgba(245,158,11,.03)":"transparent"}}>
-                <td><div style={{fontWeight:700}}>{d.name}</div><div style={{fontSize:10,color:"var(--mu)"}}>{d.phone||""}{d.truck?" · "+d.truck:""}</div></td>
-                <td><span style={{fontSize:11,fontWeight:700,color:stC(dispSt),background:stB(dispSt),padding:"3px 9px",borderRadius:5,display:"inline-block",whiteSpace:"nowrap"}}>{dispSt}</span>{o.status&&<div style={{fontSize:9,color:"var(--mu)",marginTop:2}}>⚡ override</div>}</td>
-                <td>{al?<div><div style={{fontSize:11,fontWeight:700,color:"var(--amb)"}}>{al.loadNum}</div><div style={{fontSize:10,color:"var(--green)"}}>${(al.amount||0).toLocaleString()}</div></div>:ds.lastDlv?<div style={{fontSize:10,color:"var(--mu)"}}>Last: {ds.lastDlv.loadNum}</div>:<span style={{color:"var(--mu)",fontSize:10}}>—</span>}</td>
-                <td>{al?<div style={{fontSize:10,whiteSpace:"nowrap"}}><span style={{color:"var(--blue)"}}>{(al.pickup||"").split(",")[0]}</span><span style={{color:"var(--mu)"}}> → </span><span style={{color:"var(--green)"}}>{(al.delivery||"").split(",")[0]}</span></div>:<span style={{color:"var(--mu)",fontSize:10}}>—</span>}</td>
-                <td>{asgn?<span style={{background:asgn.isPerm?"rgba(34,197,94,.12)":"rgba(59,130,246,.12)",color:asgn.isPerm?"var(--green)":"var(--blue)",borderRadius:4,padding:"2px 7px",fontSize:10,fontWeight:700}}>{asgn.user.name} {asgn.isPerm?"●":"○"}</span>:<span style={{color:"var(--mu)",fontSize:10}}>—</span>}</td>
-                <td style={{minWidth:110}}>{isAdmin?<input style={inp} placeholder="City, State" value={o.loc||""} onChange={e=>upd(d.id,"loc",e.target.value)}/>:<span style={{fontSize:11}}>{o.loc||"—"}</span>}</td>
-                <td style={{minWidth:110}}>{isAdmin?<input style={inp} placeholder="TX, IL..." value={o.dest||""} onChange={e=>upd(d.id,"dest",e.target.value)}/>:<span style={{fontSize:11}}>{o.dest||"—"}</span>}</td>
-                <td style={{minWidth:110}}>{isAdmin?<input style={inp} placeholder="Notes..." value={o.lt||""} onChange={e=>upd(d.id,"lt",e.target.value)}/>:<span style={{fontSize:11,color:"var(--mu)"}}>{o.lt||"—"}</span>}</td>
-                {isAdmin&&<td><select style={{...inp,width:"auto"}} value={o.status||""} onChange={e=>upd(d.id,"status",e.target.value)}><option value="">Auto</option><option>Empty / Available</option><option>Going to Pickup</option><option>In Transit</option><option>Off</option></select></td>}
-                {isAdmin&&<td><div style={{display:"flex",flexDirection:"column",gap:3,minWidth:130}}>
-                  <select style={inp} value={asgn?.user?.name||""} onChange={e=>{const s=e.target.value;if(!s)assignDriver(d.name,"","");else assignDriver(d.name,s,"perm");}}>
-                    <option value="">— Unassigned —</option>
-                    {users.filter(u=>u.role==="dispatcher"||u.role==="admin").map(u=><option key={u.id} value={u.name}>{u.name}</option>)}
-                  </select>
-                  {asgn&&<div style={{display:"flex",gap:3}}>
-                    <button onClick={()=>assignDriver(d.name,asgn.user.name,"perm")} style={{flex:1,fontSize:9,padding:"2px 4px",borderRadius:3,border:"none",cursor:"pointer",background:asgn.isPerm?"var(--green)":"var(--sf)",color:asgn.isPerm?"#fff":"var(--mu)",fontFamily:"inherit",fontWeight:600}}>PERM</button>
-                    <button onClick={()=>assignDriver(d.name,asgn.user.name,"temp")} style={{flex:1,fontSize:9,padding:"2px 4px",borderRadius:3,border:"none",cursor:"pointer",background:!asgn.isPerm?"var(--blue)":"var(--sf)",color:!asgn.isPerm?"#fff":"var(--mu)",fontFamily:"inherit",fontWeight:600}}>TEMP</button>
-                  </div>}
-                </div></td>}
-              </tr>
-            );
-          })}</tbody></table></div>
-        </div>
-      ))}
+      <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(130px,1fr))",gap:10,marginBottom:14}}>
+        {OPS_GROUPS.map(x=>{const n=count(x.k);const on=grp===x.k;return(
+          <button key={x.k} onClick={()=>sg(on?"all":x.k)} title={on?"Show all":"Show only "+x.short} style={{textAlign:"left",padding:"10px 12px",cursor:"pointer",borderRadius:10,border:"1px solid "+(on?x.c:"var(--b)"),boxShadow:on?"0 0 0 3px "+x.bg:"var(--sh-sm)",background:"var(--card)",fontFamily:"inherit",color:"var(--tx)"}}>
+            <div style={{fontSize:12,fontWeight:600,color:x.c}}>{x.short}</div><div style={{fontSize:24,fontWeight:800,lineHeight:1.2}}>{n}</div></button>);})}
+      </div>
+      <div style={{display:"flex",gap:8,flexWrap:"wrap",alignItems:"center",marginBottom:16}}>
+        <input className="si" placeholder="Search driver, truck #, carrier, city, dispatcher..." value={q} onChange={e=>sq(e.target.value)} style={{flex:2,minWidth:220}}/>
+        <select className="si" value={disp} onChange={e=>sd(e.target.value)} style={{width:190}}><option value="all">All dispatchers</option>{staff.map(u=><option key={u.id} value={u.name}>{u.name===sess.name?"My trucks ("+u.name+")":u.name}</option>)}<option value="none">No dispatcher</option></select>
+        <select className="si" value={carr} onChange={e=>sc(e.target.value)} style={{width:180}}><option value="all">All carriers</option>{actCarr.map(c=><option key={c.id} value={c.name}>{c.name}</option>)}</select>
+        {filtered&&<button className="btn btn-s btn-sm" onClick={()=>{sq("");sg("all");sd("all");sc("all");}}>Clear filters</button>}
+      </div>
+      {shown.length===0&&<div className="card" style={{padding:30,textAlign:"center",color:"var(--mu)"}}>{rows.length?"No trucks match these filters.":"No active drivers yet. Add drivers on the Drivers page."}</div>}
+      {OPS_GROUPS.map(x=>{const list=shown.filter(r=>r.g===x.k);if(!list.length)return null;
+        if(x.k==="empty")list.sort((p,r)=>(p.last?.dlv||"").localeCompare(r.last?.dlv||""));// empty the longest first
+        if(x.k==="pickup")list.sort((p,r)=>(p.load?.pu||"").localeCompare(r.load?.pu||""));
+        if(x.k==="soon"||x.k==="loaded")list.sort((p,r)=>(p.load?.dlv||"").localeCompare(r.load?.dlv||""));
+        return(<div key={x.k} style={{marginBottom:20}}>
+          <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:8}}><span style={{width:10,height:10,borderRadius:9,background:x.c,display:"inline-block"}}/><b style={{fontSize:14}}>{x.l}</b><span className="bdg bx">{list.length}</span></div>
+          <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(270px,1fr))",gap:10}}>{list.map(Card)}</div>
+        </div>);})}
       {isAdmin&&<>
         <div className="sh" style={{marginTop:8}}><div className="st">Strategy & Notes</div></div>
-        <textarea style={{width:"100%",minHeight:90,background:"var(--card)",border:"1px solid var(--b)",borderRadius:8,padding:"10px 12px",color:"var(--tx)",fontFamily:"inherit",fontSize:12}} placeholder="Priority, urgency..." value={notes} onChange={e=>{sn(e.target.value);setSaved(false);}}/>
-        {!saved&&<div style={{textAlign:"right",marginTop:8}}><button className="btn btn-p" onClick={saveAll}>💾 Save Changes</button></div>}
+        <textarea style={{width:"100%",minHeight:90,background:"var(--card)",border:"1px solid var(--b)",borderRadius:8,padding:"10px 12px",color:"var(--tx)",fontFamily:"inherit",fontSize:13}} placeholder="Priority, urgency..." value={notes} onChange={e=>{sn(e.target.value);try{localStorage.setItem("vs4_ops_notes",e.target.value)}catch{}}}/>
+        <div style={{fontSize:11,color:"var(--mu)",marginTop:4}}>These notes are kept on this computer only.</div>
       </>}
     </div>
   </>);
@@ -2494,6 +2978,12 @@ function DailyOps({ctx}){
 // DRIVERS
 function Drivers({ctx}){
   const{drivers,setDrv,carriers,users}=ctx;
+  const[showInact,setSI]=useState(false);const[dq,setDQ]=useState("");
+  const inactCount=drivers.filter(d=>drvInactive(d,carriers)).length;
+  const toggleDrv=d=>{const c=carriers.find(x=>x.name===d.carrier);
+    if(!d.inactive&&!window.confirm("Mark "+d.name+" as inactive?\n\nThe driver will be hidden from Daily Ops, the Drivers list and Add Load. Nothing is deleted; past loads stay. You can reactivate any time."))return;
+    if(d.inactive&&c&&c.inactive){alert("This driver's carrier ("+c.name+") is inactive. Reactivate the carrier on the Carriers page first.");return;}
+    setDrv(drivers.map(x=>x.id===d.id?{...x,inactive:!d.inactive}:x));};
   const[showAdd,sa]=useState(false);const[editD,setED]=useState(null);
   const[expandPics,setExpandPics]=useState({});// {drvId: true/false}
   const[tick,setTick]=useState(0);
@@ -2510,7 +3000,6 @@ function Drivers({ctx}){
         uploadDoc(f._cdlPhoto,"drv/"+editD.id+"/cdl_"+Date.now()).then(url=>{
           setDrv(prev=>prev.map(x=>x.id===editD.id?{...x,cdlPhoto:url!==f._cdlPhoto?url:f._cdlPhoto}:x));
         });
-        updates.cdlPhoto=f._cdlPhoto;
       }
       setDrv(drivers.map(d=>d.id===editD.id?{...d,...updates,truckPics:editPics}:d));
       setED(null);
@@ -2522,7 +3011,7 @@ function Drivers({ctx}){
           setDrv(prev=>prev.map(x=>x.id===newId?{...x,cdlPhoto:url!==f._cdlPhoto?url:f._cdlPhoto}:x));
         });
       }
-      setDrv([...drivers,{...f,id:newId,name:f.name.toUpperCase(),cdlPhoto:f._cdlPhoto||"",truckPics:editPics}]);
+      setDrv([...drivers,{...f,id:newId,name:f.name.toUpperCase(),cdlPhoto:"",truckPics:editPics}]);
     }
     sf(blank);sa(false);setTick(n=>n+1);setEditPics([]);
   };
@@ -2534,7 +3023,9 @@ function Drivers({ctx}){
   };
   const miss=(d)=>{const m=[];if(!d.phone)m.push("Phone");if(!d.truck)m.push("Truck #");if(!d.cdl&&!getCdlPhoto(d))m.push("CDL");if(!d.vin)m.push("VIN");return m};
   const getAssigned=(name)=>{const u=users?.find(u=>(u.permDrv||[]).includes(name)||(u.tempDrv||[]).includes(name));if(!u)return null;return{user:u,isPerm:(u.permDrv||[]).includes(name)};};
-  const byC={};carriers.forEach(c=>{byC[c.name]=drivers.filter(d=>d.carrier===c.name)});
+  const dql=dq.trim().toLowerCase();
+  const byC={};carriers.filter(c=>showInact||!c.inactive).forEach(c=>{byC[c.name]=drivers.filter(d=>d.carrier===c.name&&(showInact||!drvInactive(d,carriers))&&(!dql||[d.name,d.truck,d.phone,d.vin,d.plate,c.name].some(v=>v&&String(v).toLowerCase().includes(dql))))});
+  if(dql)Object.keys(byC).forEach(k=>{if(!byC[k].length)delete byC[k];});
 
   // Truck pictures — stored as Storage URLs in driver object for cross-device sync
   // Falls back to sessionStorage for same-session display while upload completes
@@ -2585,13 +3076,13 @@ function Drivers({ctx}){
   };
 
   return(<>
-    <div className="tb"><div><div className="pt">Drivers</div><div className="ps">Driver info with missing data flags</div></div><button className="btn btn-p" onClick={()=>{sf(blank);setED(null);sa(s=>!s)}}>{showAdd?"Cancel":"+ Add Driver"}</button></div>
+    <div className="tb"><div><div className="pt">Drivers</div><div className="ps">{drivers.length-inactCount} active{inactCount?" · "+inactCount+" inactive":""}</div></div><button className="btn btn-p" onClick={()=>{sf(blank);setED(null);sa(s=>!s)}}>{showAdd?"Cancel":"+ Add Driver"}</button></div>
     <div className="con">
       {showAdd&&<div className="card" style={{maxWidth:620,marginBottom:14}}>
         <div style={{fontWeight:600,fontSize:13,marginBottom:12}}>{editD?"Edit: "+editD.name:"New Driver"}</div>
         <div className="fg">
           <div className="fl"><label>Full Name *</label><input value={f.name} onChange={e=>sf(x=>({...x,name:e.target.value}))}/></div>
-          <div className="fl"><label>Carrier *</label><select value={f.carrier} onChange={e=>sf(x=>({...x,carrier:e.target.value}))}><option value="">Select</option>{carriers.map(c=><option key={c.id} value={c.name}>{c.name}</option>)}</select></div>
+          <div className="fl"><label>Carrier *</label><select value={f.carrier} onChange={e=>sf(x=>({...x,carrier:e.target.value}))}><option value="">Select</option>{carriers.filter(c=>!c.inactive||c.name===f.carrier).map(c=><option key={c.id} value={c.name}>{c.name}</option>)}</select></div>
           <div className="fl"><label>Phone</label><input value={f.phone} onChange={e=>sf(x=>({...x,phone:e.target.value}))}/></div>
           <div className="fl"><label>Truck #</label><input value={f.truck} onChange={e=>sf(x=>({...x,truck:e.target.value}))}/></div>
           <div className="fl"><label>Trailer #</label><input value={f.trailerNum} onChange={e=>sf(x=>({...x,trailerNum:e.target.value}))}/></div>
@@ -2640,6 +3131,11 @@ function Drivers({ctx}){
         <div style={{display:"flex",gap:8,marginTop:12,justifyContent:"flex-end"}}><button className="btn btn-p" onClick={add}>{editD?"Save":"Add Driver"}</button><button className="btn btn-s" onClick={()=>{sa(false);setED(null)}}>Cancel</button></div>
       </div>}
 
+      <div style={{display:"flex",gap:8,flexWrap:"wrap",alignItems:"center",marginBottom:14}}>
+        <input className="si" placeholder="Search name, truck #, phone, VIN, plate, carrier..." value={dq} onChange={e=>setDQ(e.target.value)} style={{flex:1,minWidth:220}}/>
+        <button className={"btn btn-sm "+(showInact?"btn-p":"btn-s")} onClick={()=>setSI(v=>!v)}>{showInact?"Hide inactive":"Show inactive ("+inactCount+")"}</button>
+      </div>
+      {dql&&Object.keys(byC).length===0&&<div className="card" style={{padding:24,textAlign:"center",color:"var(--mu)"}}>No drivers match "{dq}".</div>}
       {Object.entries(byC).map(([carr,drvs])=>(
         <div key={carr} style={{marginBottom:18}}>
           <div style={{fontSize:10,fontWeight:700,color:"var(--acc)",textTransform:"uppercase",letterSpacing:".5px",marginBottom:8}}>🏢 {carr}</div>
@@ -2648,8 +3144,8 @@ function Drivers({ctx}){
             const m=miss(d);const asgn=getAssigned(d.name);
             const pics=getTruckPics(d);const expanded=expandPics[d.id];
             return(<React.Fragment key={d.id}>
-              <tr style={{cursor:"pointer"}} onClick={()=>startEdit(d)} title="Click to edit driver">
-                <td style={{fontWeight:700}}>{d.name}</td>
+              <tr style={{cursor:"pointer",opacity:drvInactive(d,carriers)?.5:1}} onClick={()=>startEdit(d)} title="Click to edit driver">
+                <td style={{fontWeight:700}}>{d.name}{drvInactive(d,carriers)&&<span className="bdg bx" style={{marginLeft:6,fontSize:10}}>Inactive</span>}</td>
                 <td>{asgn?<span style={{background:asgn.isPerm?"rgba(34,197,94,.12)":"rgba(59,130,246,.12)",color:asgn.isPerm?"var(--green)":"var(--blue)",borderRadius:4,padding:"1px 6px",fontSize:10,fontWeight:700}}>{asgn.user.name} {asgn.isPerm?"●":"○"}</span>:<span style={{color:"var(--mu)",fontSize:10}}>—</span>}</td>
                 <td>{d.phone||<span className="bdg br" style={{fontSize:9}}>Missing</span>}</td>
                 <td>{d.truck||<span className="bdg br" style={{fontSize:9}}>Missing</span>}</td>
@@ -2684,7 +3180,7 @@ function Drivers({ctx}){
                 </td>
                 <td style={{fontSize:11,color:"var(--mu)",maxWidth:140,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}} title={d.notes||""}>{d.notes||"—"}</td>
                 <td>{m.length?<span className="bdg br" style={{fontSize:10}}>{m.join(", ")}</span>:<span className="bdg bg">✓</span>}</td>
-                <td><div style={{display:"flex",gap:4}}><button className="btn btn-s btn-sm" onClick={()=>startEdit(d)}>✎</button><button className="btn btn-d btn-sm" onClick={()=>del(d.id)}>✕</button></div></td>
+                <td onClick={e=>e.stopPropagation()}><div style={{display:"flex",gap:4}}><button className="btn btn-s btn-sm" onClick={()=>startEdit(d)}>✎</button><button className="btn btn-s btn-sm" style={{whiteSpace:"nowrap"}} onClick={()=>toggleDrv(d)}>{d.inactive?"Reactivate":"Deactivate"}</button><button className="btn btn-d btn-sm" onClick={()=>del(d.id)}>✕</button></div></td>
               </tr>
               {expanded&&pics.length>0&&<tr><td colSpan={14} style={{background:"var(--sf)",padding:"10px 12px"}}>
                 <div style={{display:"flex",gap:10,flexWrap:"wrap",alignItems:"flex-start"}}>
@@ -2834,12 +3330,12 @@ function Users({ctx}){
   const sdrT=f.sdrTrucks||[];
   const togSdr=nm=>sf(x=>{const a=x.sdrTrucks||[];return{...x,sdrTrucks:a.find(t=>t.driver===nm)?a.filter(t=>t.driver!==nm):[...a,{driver:nm,fee:5,start:""}]};});
   const updSdr=(nm,k,v)=>sf(x=>({...x,sdrTrucks:(x.sdrTrucks||[]).map(t=>t.driver===nm?{...t,[k]:v}:t)}));
-  const stats=(nm)=>{const ml=loads.filter(l=>l.dispatcher?.toUpperCase()===nm?.toUpperCase());return{n:ml.length,rev:ml.reduce((s,l)=>s+(l.amount||0),0)}};
+  const stats=(nm)=>{const ml=loads.filter(l=>l.dispatcher?.toUpperCase()===nm?.toUpperCase()&&!l.excl);return{n:ml.length,rev:ml.reduce((s,l)=>s+(l.amount||0),0)}};
   return(<>
     <div className="tb"><div><div className="pt">Users</div><div className="ps">Manage dispatchers, roles, driver assignments</div></div><div style={{display:"flex",gap:8,flexWrap:"wrap"}}><button className="btn btn-s" disabled={busy} onClick={()=>activateAll("keep")}>🔐 Create logins (keep passwords)</button><button className="btn btn-s" disabled={busy} onClick={()=>activateAll("2026")}>🔐 Create logins: username + 2026</button><button className="btn btn-p" onClick={()=>open(null)}>+ Add User</button></div></div>
     <div className="con">
       <div className="al ali" style={{marginBottom:14}}>Dispatchers see only their own loads. Their profit shows at their % rate. Admins see everything. SDRs (external) see only the performance of the trucks you assign them.</div>
-      <div className="tw"><table><thead><tr><th>Name</th><th>Username</th><th>Role</th><th>Fee %</th><th>Email</th><th>Login</th><th>Drivers / Trucks</th><th>Loads</th><th>Revenue</th><th></th></tr></thead>
+      <div className="tw"><table><thead><tr><th>Name</th><th>Username</th><th>Role</th><th>Fee %</th><th>Email</th><th>Login</th><th>Can edit</th><th>Drivers / Trucks</th><th>Loads</th><th>Revenue</th><th></th></tr></thead>
       <tbody>{users.map(u=>{const s=stats(u.name);return(
         <tr key={u.id}>
           <td style={{fontWeight:700}}>{u.name}{closerSet.has(loginEmail(u))&&<span className="bdg bg" style={{marginLeft:6}} title="Can close leads">🤝 closer</span>}</td><td style={{fontFamily:"monospace",fontSize:11,color:"var(--mu)"}}>{u.u}</td>
@@ -2849,6 +3345,7 @@ function Users({ctx}){
           <td>{(()=>{const a=access[loginEmail(u)];
             if(!a)return<button className="btn btn-p btn-sm" disabled={busy} onClick={()=>activate(u)}>🔐 Create login</button>;
             return<div style={{display:"flex",gap:5,alignItems:"center"}}><span className={"bdg "+(a.role===u.role?"bg":"ba")} title={a.role!==u.role?"Server role differs — click Edit → Save to sync":""}>✓ {a.role}</span>{u.id!==sess.id&&<button className="btn btn-s btn-sm" onClick={()=>revoke(u)} title="Revoke login">⛔</button>}</div>;})()}</td>
+          <td style={{fontSize:11}}>{u.role==="admin"?<span style={{color:"var(--green)"}}>Everything</span>:u.role==="carrier"?<span style={{color:"var(--mu)"}}>View only</span>:(()=>{const off=PERM_AREAS.filter(a=>a.roles.includes(u.role)&&u.perms&&u.perms[a.id]===false);const onA=PERM_AREAS.filter(a=>a.roles.includes(u.role)&&!off.includes(a));return off.length?<span><span style={{color:"var(--amb)"}}>View only: {off.map(a=>a.l).join(", ")}</span>{onA.length>0&&<div style={{color:"var(--mu)"}}>Edit: {onA.map(a=>a.l).join(", ")}</div>}</span>:<span style={{color:"var(--green)"}}>All</span>;})()}</td>
           <td style={{fontSize:11}}>{u.role==="carrier"?<span>🏢 {u.carrierName||"no carrier set"}</span>:u.role==="sdr"?((u.sdrTrucks||[]).map(t=>t.driver+" ("+t.fee+"%)").join(", ")||<span style={{color:"var(--mu)"}}>no trucks</span>):((u.permDrv||[]).join(", ")||<span style={{color:"var(--mu)"}}>—</span>)}</td>
           <td><span className="bdg bx">{s.n}</span></td><td style={{color:"var(--green)",fontWeight:600}}>${s.rev.toLocaleString()}</td>
           <td><div style={{display:"flex",gap:5}}><button className="btn btn-s btn-sm" onClick={()=>open(u)}>Edit</button>{u.id!==sess.id&&<button className="btn btn-d btn-sm" onClick={()=>del(u.id)}>✕</button>}</div></td>
@@ -2871,6 +3368,13 @@ function Users({ctx}){
               </div></div>}
             </div>
             {!isSdrForm&&!isCarrierForm&&<label style={{display:"flex",alignItems:"center",gap:8,fontSize:12,margin:"0 0 14px",cursor:"pointer"}}><input type="checkbox" checked={!!f._closer} onChange={e=>sf(x=>({...x,_closer:e.target.checked}))}/> 🤝 <b>Can close leads</b> <span style={{color:"var(--mu)"}}>(appears in “Transfer to Closer”)</span></label>}
+            <div style={{marginBottom:14}}>
+              <div style={{fontSize:10,fontWeight:700,color:"var(--mu)",letterSpacing:".5px",textTransform:"uppercase",marginBottom:8}}>Permissions — what this person can change</div>
+              {f.role==="admin"?<div className="al ali" style={{fontSize:11}}>Admins can see and change everything.</div>
+              :isCarrierForm?<div className="al ali" style={{fontSize:11}}>Carrier logins are always view only.</div>
+              :<><div style={{display:"flex",flexWrap:"wrap",gap:6}}>{PERM_AREAS.filter(a=>a.roles.includes(f.role)).map(a=>{const on=!(f.perms&&f.perms[a.id]===false);return<button type="button" key={a.id} className={"btn btn-sm "+(on?"btn-p":"btn-s")} onClick={()=>sf(x=>({...x,perms:{...(x.perms||{}),[a.id]:!on}}))}>{a.l}: <b style={{marginLeft:4}}>{on?"Can edit":"View only"}</b></button>;})}</div>
+                <div style={{fontSize:11,color:"var(--mu)",marginTop:6}}>Click to switch. View only = they can see it but not add, change or delete.</div></>}
+            </div>
             {isCarrierForm&&<div style={{marginBottom:14}}>
               <div className="fl"><label>Carrier company * (this login sees only this carrier's loads)</label>
                 <select value={f.carrierName||""} onChange={e=>sf(x=>({...x,carrierName:e.target.value}))}><option value="">— pick a carrier —</option>{(carriers||[]).map(c=><option key={c.id||c.name} value={c.name}>{c.name}</option>)}</select></div>
@@ -2915,6 +3419,11 @@ function Users({ctx}){
 // CARRIERS
 function Carriers({ctx}){
   const{carriers,setCar,drivers}=ctx;
+  const[showInact,setSI]=useState(false);
+  const inactCount=carriers.filter(c=>c.inactive).length;
+  const toggleCar=cr=>{const n=(drivers||[]).filter(d=>d.carrier===cr.name).length;
+    if(!cr.inactive&&!window.confirm("Mark "+cr.name+" as inactive?\n\nThe carrier and its "+n+" driver(s) will be hidden from Daily Ops, Drivers and Add Load. Nothing is deleted; past loads and invoices stay. You can reactivate any time."))return;
+    setCar(carriers.map(x=>x.id===cr.id?{...x,inactive:!cr.inactive}:x));};
   const[sel,ss]=useState(null);const[tab,st]=useState("info");const[showAdd,sa]=useState(false);
   const blank={name:"",mc:"",dot:"",owner:"",phone:"",email:"",address:"",rts:"",truckstopEmail:"",truckstop:"",rmis:"",ein:"",ssn:"",notes:""};
   const[f,sf]=useState(blank);const[editC,setEC]=useState(null);const[blIn,sbl]=useState("");const[blMC,sbm]=useState("");
@@ -2925,7 +3434,7 @@ function Carriers({ctx}){
   const delBL=(idx)=>setCar(carriers.map(x=>x.id===sel?{...x,bl:(x.bl||[]).filter((_,i)=>i!==idx)}:x));
   const[showW9Pass,setShowW9P]=useState(false);
   return(<>
-    <div className="tb"><div><div className="pt">Carriers</div><div className="ps">Carrier management with per-carrier blacklists</div></div><button className="btn btn-p" onClick={()=>{sf(blank);setEC(null);sa(s=>!s)}}>{showAdd?"Cancel":"+ Add Carrier"}</button></div>
+    <div className="tb"><div><div className="pt">Carriers</div><div className="ps">{carriers.length-inactCount} active{inactCount?" · "+inactCount+" inactive":""}</div></div><div style={{display:"flex",gap:8}}><button className={"btn btn-sm "+(showInact?"btn-p":"btn-s")} onClick={()=>setSI(v=>!v)}>{showInact?"Hide inactive":"Show inactive ("+inactCount+")"}</button><button className="btn btn-p" onClick={()=>{sf(blank);setEC(null);sa(s=>!s)}}>{showAdd?"Cancel":"+ Add Carrier"}</button></div></div>
     <div className="con">
       {showAdd&&<div className="card" style={{maxWidth:600,marginBottom:14}}>
         <div style={{fontWeight:600,fontSize:13,marginBottom:12}}>{editC?"Edit: "+editC.name:"New Carrier"}</div>
@@ -2936,27 +3445,24 @@ function Carriers({ctx}){
           <div className="fl"><label>Dispatch fee % (carrier pays Vessel)</label><input type="number" step="0.1" placeholder="3" value={f.feePct??""} onChange={e=>sf(x=>({...x,feePct:e.target.value}))}/></div>
           <div className="fl"><label>RMIS ID</label><input value={f.rmis} onChange={e=>sf(x=>({...x,rmis:e.target.value}))}/></div>
           <div className="fl"><label>EIN (W9)</label><input value={f.ein} onChange={e=>sf(x=>({...x,ein:e.target.value}))}/></div>
-          <div className="fl"><label>SSN (Owner)</label><input value={f.ssn} onChange={e=>sf(x=>({...x,ssn:e.target.value}))} placeholder="e.g. XXX-XX-XXXX"/></div>
           <div className="fl"><label>Owner</label><input value={f.owner} onChange={e=>sf(x=>({...x,owner:e.target.value}))}/></div>
           <div className="fl"><label>Phone</label><input value={f.phone} onChange={e=>sf(x=>({...x,phone:e.target.value}))}/></div>
           <div className="fl"><label>Email</label><input value={f.email} onChange={e=>sf(x=>({...x,email:e.target.value}))}/></div>
           <div className="fl s2"><label>Address</label><input value={f.address} onChange={e=>sf(x=>({...x,address:e.target.value}))}/></div>
           <div className="fl"><label>RTS Pay Email</label><input value={f.rts} onChange={e=>sf(x=>({...x,rts:e.target.value}))}/></div>
           <div className="fl"><label>Truckstop Email</label><input value={f.truckstopEmail} onChange={e=>sf(x=>({...x,truckstopEmail:e.target.value}))}/></div>
-          <div className="fl"><label>Truckstop Password</label><input value={f.truckstop} onChange={e=>sf(x=>({...x,truckstop:e.target.value}))}/></div>
           <div className="fl s2"><label>Notes</label><textarea rows={2} value={f.notes} onChange={e=>sf(x=>({...x,notes:e.target.value}))}/></div>
         </div>
         <div style={{display:"flex",gap:8,marginTop:12,justifyContent:"flex-end"}}><button className="btn btn-p" onClick={saveC}>{editC?"Save":"Add"}</button><button className="btn btn-s" onClick={()=>{sa(false);setEC(null)}}>Cancel</button></div>
       </div>}
       <div style={{display:"grid",gridTemplateColumns:"240px 1fr",gap:14}}>
-        <div><div className="tw"><table><thead><tr><th>Carrier</th><th>MC</th><th>EIN</th><th>SSN</th><th>Drivers</th><th></th></tr></thead>
-          <tbody>{carriers.map(cr=><tr key={cr.id} style={{cursor:"pointer",background:sel===cr.id?"rgba(240,165,0,.05)":""}} onClick={()=>{ss(cr.id);st("info")}}>
-            <td style={{fontWeight:700,fontSize:12}}>{cr.name}</td>
+        <div><div className="tw"><table><thead><tr><th>Carrier</th><th>MC</th><th>EIN</th><th>Drivers</th><th></th></tr></thead>
+          <tbody>{carriers.filter(cr=>showInact||!cr.inactive).map(cr=><tr key={cr.id} style={{cursor:"pointer",background:sel===cr.id?"var(--acc-t)":"",opacity:cr.inactive?.5:1}} onClick={()=>{ss(cr.id);st("info")}}>
+            <td style={{fontWeight:700,fontSize:12}}>{cr.name}{cr.inactive&&<span className="bdg bx" style={{marginLeft:6,fontSize:10}}>Inactive</span>}</td>
             <td style={{fontFamily:"monospace",fontSize:11,color:"var(--mu)"}}>{cr.mc}</td>
             <td style={{fontFamily:"monospace",fontSize:10,color:cr.ein?"var(--green)":"var(--mu)"}}>{cr.ein||"—"}</td>
-            <td style={{fontFamily:"monospace",fontSize:10,color:cr.ssn?"var(--amb)":"var(--mu)"}}>{cr.ssn||"—"}</td>
             <td style={{fontSize:11,color:"var(--mu)"}}>{(ctx.drivers||[]).filter(d=>d.carrier===cr.name).length}</td>
-            <td onClick={e=>e.stopPropagation()}><button className="btn btn-s btn-sm" onClick={e=>{e.stopPropagation();startEdit(cr)}}>✎</button></td>
+            <td onClick={e=>e.stopPropagation()}><div style={{display:"flex",gap:4}}><button className="btn btn-s btn-sm" onClick={e=>{e.stopPropagation();startEdit(cr)}}>✎</button><button className="btn btn-s btn-sm" style={{whiteSpace:"nowrap"}} onClick={e=>{e.stopPropagation();toggleCar(cr)}}>{cr.inactive?"Reactivate":"Deactivate"}</button></div></td>
           </tr>)}</tbody></table></div>
         </div>
         {carr&&<div className="card">
@@ -2970,16 +3476,14 @@ function Carriers({ctx}){
               <div>DOT: <strong>{carr.dot||"—"}</strong></div>
               <div>RMIS ID: <strong style={{color:carr.rmis?"var(--green)":"var(--mu)"}}>{carr.rmis||"—"}</strong></div>
               <div>EIN (W9): <strong style={{color:carr.ein?"var(--green)":"var(--mu)"}}>{carr.ein||"—"}</strong></div>
-              {carr.ssn&&<div style={{gridColumn:"1/-1"}}>SSN: <strong style={{color:"var(--amb)",fontFamily:"monospace"}}>{carr.ssn}</strong></div>}
               <div>Owner: <strong>{carr.owner||"—"}</strong></div>
               <div>Phone: <strong>{carr.phone||"—"}</strong></div>
               <div>Email: <strong>{carr.email||"—"}</strong></div>
               <div style={{gridColumn:"1/-1"}}>Address: <strong>{carr.address||"—"}</strong></div>
               {carr.rts&&<div style={{gridColumn:"1/-1"}}>RTS Pay: <strong>{carr.rts}</strong></div>}
-              {(carr.truckstopEmail||carr.truckstop)&&<div style={{gridColumn:"1/-1",background:"var(--sf)",border:"1px solid var(--b)",borderRadius:6,padding:"6px 10px",marginTop:4}}>
+              {carr.truckstopEmail&&<div style={{gridColumn:"1/-1",background:"var(--sf)",border:"1px solid var(--b)",borderRadius:6,padding:"6px 10px",marginTop:4}}>
                 <div style={{fontSize:10,fontWeight:700,color:"var(--mu)",marginBottom:4}}>TRUCKSTOP</div>
                 {carr.truckstopEmail&&<div>Email: <strong>{carr.truckstopEmail}</strong></div>}
-                {carr.truckstop&&<div style={{display:"flex",alignItems:"center",gap:8}}>Password: <strong>{showW9Pass?carr.truckstop:"••••••••"}</strong><button onClick={()=>setShowW9P(v=>!v)} style={{fontSize:10,background:"none",border:"none",color:"var(--blue)",cursor:"pointer",padding:0}}>{showW9Pass?"Hide":"Show"}</button></div>}
               </div>}
             </div>
             {carr.notes&&<div className="al alw" style={{marginTop:8,fontSize:11}}>{carr.notes}</div>}
@@ -3014,7 +3518,7 @@ function Reports({ctx}){
 
   const filterLoads=(name)=>loads.filter(l=>{
     if(l.driver!==name)return false;
-    if(l.cancelled)return false;
+    if(l.cancelled||l.excl)return false;
     if(!from&&!to)return true;
     const d=l.pu||l.date||l.ts||"";
     if(!d)return true;
@@ -3258,6 +3762,153 @@ function RateCalc(){
 }
 
 // PERFORMANCE
+// ===== Salaries: dispatcher pay by date range, statements, payment tracking =====
+// Pay per load = load amount x the dispatcher's % saved on that load (same rule as the Performance page).
+// A recorded payment remembers exactly which loads it covered, so a load is never paid twice.
+function Salaries({ctx,isOwnerDisp,dispPct}){
+  const{loads,sess}=ctx;
+  const[pays,setPays]=useLS("vs4_pay",[]);
+  const payList=Array.isArray(pays)?pays:[];
+  const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+  const now=new Date();
+  const monday=off=>{const d=new Date(now.getFullYear(),now.getMonth(),now.getDate());d.setDate(d.getDate()-((d.getDay()+6)%7)+off*7);return d;};
+  const PRE={
+    thisWeek:["This week",()=>{const a=monday(0),b=new Date(a);b.setDate(a.getDate()+6);return[iso(a),iso(b)];}],
+    lastWeek:["Last week",()=>{const a=monday(-1),b=new Date(a);b.setDate(a.getDate()+6);return[iso(a),iso(b)];}],
+    thisMonth:["This month",()=>[iso(new Date(now.getFullYear(),now.getMonth(),1)),iso(new Date(now.getFullYear(),now.getMonth()+1,0))]],
+    lastMonth:["Last month",()=>[iso(new Date(now.getFullYear(),now.getMonth()-1,1)),iso(new Date(now.getFullYear(),now.getMonth(),0))]],
+  };
+  const[range,setRange]=useState(()=>PRE.thisMonth[1]());const[from,to]=range;
+  const[preset,setPreset]=useState("thisMonth");
+  const[basis,setBasis]=useState("date");// date = booked (same as Dashboard), pu, dlv
+  const[delivOnly,setDO]=useState(false);
+  const[open,setOpen]=useState(null);
+  const[tab,setTab]=useState("pay");
+  const[note,setNote]=useState("");
+  const usePre=k=>{setPreset(k);setRange(PRE[k][1]());};
+  const money=n=>"$"+(Number(n)||0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+  const fd=v=>{if(!v)return"—";const d=new Date(String(v).slice(0,10)+"T12:00");return isNaN(d)?v:d.toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"});};
+  const basisLabel={date:"Booked date",pu:"Pickup date",dlv:"Delivery date"}[basis];
+  const dOf=l=>String((basis==="pu"?l.pu:basis==="dlv"?l.dlv:(l.date||l.ts))||"").slice(0,10);
+  const payOf=l=>(Number(l.amount)||0)*dispPct(l.dispatcher,l)/100;
+  const pctOf=l=>dispPct(l.dispatcher,l);
+  const paidBy={};payList.forEach(p=>(p.loadIds||[]).forEach(id=>{paidBy[id]=p;}));
+  const inRange=loads.filter(l=>{
+    if(l.cancelled||l.excl||l.status==="Cancelled"||l.manualStatus==="Cancelled")return false;
+    const d=dOf(l);if(!d)return false;if(from&&d<from)return false;if(to&&d>to)return false;
+    if(delivOnly&&getAutoStatus(l)!=="Delivered")return false;return true;});
+  const by={};inRange.forEach(l=>{const k=l.dispatcher||"(no dispatcher)";(by[k]=by[k]||[]).push(l);});
+  const rows=Object.entries(by).map(([name,ls])=>{
+    ls.sort((a,b)=>dOf(a).localeCompare(dOf(b)));
+    const unpaid=ls.filter(l=>!paidBy[l.id]);
+    return{name,ls,unpaid,rev:ls.reduce((s,l)=>s+(Number(l.amount)||0),0),due:ls.reduce((s,l)=>s+payOf(l),0),
+      paid:ls.filter(l=>paidBy[l.id]).reduce((s,l)=>s+payOf(l),0),bal:unpaid.reduce((s,l)=>s+payOf(l),0),owner:isOwnerDisp(name)};
+  }).sort((a,b)=>b.rev-a.rev);
+  const T=k=>rows.reduce((s,r)=>s+r[k],0);
+  const route=l=>(l.pickup||"").split(",")[0]+" → "+(l.delivery||"").split(",")[0];
+  const esc=v=>String(v==null?"":v).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const printStatement=(name,list,title,extra)=>{
+    const w=window.open("","_blank");if(!w){alert("Please allow pop-ups to print the statement.");return;}
+    const tot=list.reduce((s,l)=>s+payOf(l),0),rev=list.reduce((s,l)=>s+(Number(l.amount)||0),0);
+    w.document.write('<html><head><title>Statement - '+esc(name)+'</title><style>body{font-family:Arial,sans-serif;color:#111;margin:32px}h1{font-size:20px;margin:0}table{width:100%;border-collapse:collapse;margin-top:16px;font-size:12px}th,td{border-bottom:1px solid #ddd;padding:6px 8px;text-align:left}th{background:#f3f4f6}td.n,th.n{text-align:right}.tot td{font-weight:bold;border-top:2px solid #111}.m{color:#555;font-size:13px;margin-top:4px}</style></head><body>'
+      +'<h1>'+esc(COMPANY.name)+' — Dispatcher Pay Statement</h1>'
+      +'<div class="m"><b>'+esc(name)+'</b> · '+esc(title)+'</div>'+(extra?'<div class="m">'+esc(extra)+'</div>':'')
+      +'<table><thead><tr><th>'+esc(basisLabel)+'</th><th>Load #</th><th>Driver</th><th>Carrier</th><th>Route</th><th class="n">Load amount</th><th class="n">%</th><th class="n">Pay</th></tr></thead><tbody>'
+      +list.map(l=>'<tr><td>'+esc(fd(dOf(l)))+'</td><td>'+esc(l.loadNum)+'</td><td>'+esc(l.driver)+'</td><td>'+esc(l.carrier)+'</td><td>'+esc(route(l))+'</td><td class="n">'+esc(money(l.amount))+'</td><td class="n">'+esc(pctOf(l))+'%</td><td class="n">'+esc(money(payOf(l)))+'</td></tr>').join("")
+      +'<tr class="tot"><td colspan="5">Total — '+list.length+' load'+(list.length===1?'':'s')+'</td><td class="n">'+esc(money(rev))+'</td><td></td><td class="n">'+esc(money(tot))+'</td></tr></tbody></table>'
+      +'<div class="m" style="margin-top:18px">Printed '+esc(new Date().toLocaleString("en-US"))+'</div></body></html>');
+    w.document.close();setTimeout(()=>{try{w.focus();w.print();}catch(e){}},300);
+  };
+  const markPaid=r=>{
+    const amt=r.unpaid.reduce((s,l)=>s+payOf(l),0);
+    if(!r.unpaid.length){alert("Every load in this range is already marked paid.");return;}
+    if(!window.confirm("Record a payment of "+money(amt)+" to "+r.name+" for "+r.unpaid.length+" load"+(r.unpaid.length===1?"":"s")+" ("+fd(from)+" – "+fd(to)+")?\n\nThese loads will show as Paid and won't be counted again."))return;
+    setPays([...payList,{id:Date.now(),disp:r.name,from,to,basis,loadIds:r.unpaid.map(l=>l.id),loads:r.unpaid.length,amount:Math.round(amt*100)/100,paidAt:new Date().toISOString(),by:sess.name,note:note.trim()}]);
+    setNote("");
+  };
+  const undo=p=>{if(!window.confirm("Undo the "+money(p.amount)+" payment to "+p.disp+" ("+fd(p.paidAt)+")?\n\nIts "+p.loads+" load(s) will show as unpaid again."))return;setPays(payList.filter(x=>x.id!==p.id));};
+  const Bar=(<div style={{display:"flex",gap:8,flexWrap:"wrap",alignItems:"center",background:"var(--sf)",border:"1px solid var(--b)",borderRadius:10,padding:"10px 14px",marginBottom:14}}>
+    {Object.entries(PRE).map(([k,[l]])=><button key={k} className={"btn btn-sm "+(preset===k?"btn-p":"btn-s")} onClick={()=>usePre(k)}>{l}</button>)}
+    <span style={{width:1,height:22,background:"var(--b)",margin:"0 2px"}}/>
+    <span style={{fontSize:12,color:"var(--mu)",fontWeight:600}}>From</span>
+    <input type="date" className="si" value={from} onChange={e=>{setPreset("");setRange([e.target.value,to]);}} style={{width:150}}/>
+    <span style={{fontSize:12,color:"var(--mu)",fontWeight:600}}>To</span>
+    <input type="date" className="si" value={to} onChange={e=>{setPreset("");setRange([from,e.target.value]);}} style={{width:150}}/>
+    <select className="si" value={basis} onChange={e=>setBasis(e.target.value)} style={{width:170}} title="Which date decides if a load is in the range">
+      <option value="date">By booked date</option><option value="pu">By pickup date</option><option value="dlv">By delivery date</option></select>
+    <label style={{display:"flex",alignItems:"center",gap:6,fontSize:12.5,cursor:"pointer"}}><input type="checkbox" checked={delivOnly} onChange={e=>setDO(e.target.checked)}/>Delivered loads only</label>
+  </div>);
+
+  // ---- statement for one dispatcher
+  const r=open&&rows.find(x=>x.name===open);
+  if(open&&r){return(<div className="con">
+    <div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap",marginBottom:12}}>
+      <button className="btn btn-s btn-sm" onClick={()=>setOpen(null)}>← All dispatchers</button>
+      <div style={{fontSize:16,fontWeight:800}}>{r.name}</div>
+      <span className="bdg bx">{fd(from)} – {fd(to)} · {basisLabel}</span>
+      <span style={{marginLeft:"auto"}}/>
+      <button className="btn btn-s btn-sm" onClick={()=>printStatement(r.name,r.ls,fd(from)+" – "+fd(to)+" ("+basisLabel+")")}>Print / Save PDF</button>
+    </div>
+    {Bar}
+    <div className="mg">
+      <div className="mc"><div className="ml">Loads</div><div className="mv cb">{r.ls.length}</div></div>
+      <div className="mc"><div className="ml">Load revenue</div><div className="mv cacc">{money(r.rev)}</div></div>
+      <div className="mc"><div className="ml">Total pay</div><div className="mv">{money(r.due)}</div></div>
+      <div className="mc"><div className="ml">Already paid</div><div className="mv cg">{money(r.paid)}</div></div>
+      <div className="mc"><div className="ml">Still to pay</div><div className="mv" style={{color:r.bal>0?"var(--red)":"var(--green)"}}>{money(r.bal)}</div></div>
+    </div>
+    {r.owner&&<div className="al ali" style={{marginBottom:12}}>Company owner account — 0% pay.</div>}
+    <div className="tw" style={{marginBottom:14}}><table><thead><tr><th>{basisLabel}</th><th>Load #</th><th>Driver</th><th>Carrier</th><th>Route</th><th>Status</th><th>Load amount</th><th>%</th><th>Pay</th><th>Paid?</th></tr></thead>
+      <tbody>{r.ls.map(l=>{const p=paidBy[l.id];return(<tr key={l.id}>
+        <td>{fd(dOf(l))}</td><td style={{fontFamily:"monospace",fontSize:12}}>{l.loadNum}</td><td style={{fontWeight:600}}>{l.driver}</td><td style={{fontSize:12}}>{l.carrier}</td><td style={{fontSize:12}}>{route(l)}</td>
+        <td><span className="bdg bx">{getAutoStatus(l)}</span></td><td>{money(l.amount)}</td><td>{pctOf(l)}%</td><td style={{fontWeight:700}}>{money(payOf(l))}</td>
+        <td>{p?<span className="bdg bg" title={"Paid "+fd(p.paidAt)+" by "+p.by}>Paid {fd(p.paidAt)}</span>:<span className="bdg ba">Unpaid</span>}</td></tr>);})}
+        <tr style={{background:"var(--stripe)"}}><td colSpan={6} style={{fontWeight:800}}>Total — {r.ls.length} load{r.ls.length===1?"":"s"}</td><td style={{fontWeight:700}}>{money(r.rev)}</td><td></td><td style={{fontWeight:800}}>{money(r.due)}</td><td></td></tr>
+      </tbody></table></div>
+    {!r.owner&&r.unpaid.length>0&&<div className="card" style={{padding:14,display:"flex",gap:10,alignItems:"center",flexWrap:"wrap"}}>
+      <div style={{flex:1,minWidth:220}}><div style={{fontWeight:700}}>Pay {r.name}: {money(r.bal)} for {r.unpaid.length} unpaid load{r.unpaid.length===1?"":"s"}</div><div style={{fontSize:12,color:"var(--mu)"}}>Records the payment here. It does not send money.</div></div>
+      <input className="si" placeholder="Note (e.g. Zelle, check #123)" value={note} onChange={e=>setNote(e.target.value)} style={{width:240}}/>
+      <button className="btn btn-p" onClick={()=>markPaid(r)}>Mark as paid</button>
+    </div>}
+  </div>);}
+
+  // ---- all dispatchers for the range + payment history
+  const hist=[...payList].sort((a,b)=>String(b.paidAt).localeCompare(String(a.paidAt)));
+  return(<div className="con">
+    <div style={{display:"flex",gap:6,marginBottom:12}}>
+      <button className={"btn btn-sm "+(tab==="pay"?"btn-p":"btn-s")} onClick={()=>setTab("pay")}>Pay by date range</button>
+      <button className={"btn btn-sm "+(tab==="hist"?"btn-p":"btn-s")} onClick={()=>setTab("hist")}>Payment history <span style={{opacity:.7,marginLeft:4}}>{payList.length}</span></button>
+    </div>
+    {tab==="pay"&&<>
+      {Bar}
+      <div className="mg">
+        <div className="mc"><div className="ml">Loads in range</div><div className="mv cb">{inRange.length}</div></div>
+        <div className="mc"><div className="ml">Load revenue</div><div className="mv cacc">{money(T("rev"))}</div></div>
+        <div className="mc"><div className="ml">Total dispatcher pay</div><div className="mv">{money(T("due"))}</div></div>
+        <div className="mc"><div className="ml">Already paid</div><div className="mv cg">{money(T("paid"))}</div></div>
+        <div className="mc"><div className="ml">Still to pay</div><div className="mv" style={{color:T("bal")>0?"var(--red)":"var(--green)"}}>{money(T("bal"))}</div></div>
+      </div>
+      {rows.length===0?<div className="card" style={{padding:30,textAlign:"center",color:"var(--mu)"}}>No loads between {fd(from)} and {fd(to)} ({basisLabel.toLowerCase()}).</div>:
+      <div className="tw"><table><thead><tr><th>Dispatcher</th><th>Loads</th><th>Load revenue</th><th>Total pay</th><th>Paid</th><th>Still to pay</th><th></th></tr></thead>
+        <tbody>{rows.map(x=><tr key={x.name} style={{cursor:"pointer"}} onClick={()=>setOpen(x.name)}>
+          <td style={{fontWeight:700}}>{x.name}{x.owner&&<span style={{fontSize:11,color:"var(--mu)",fontWeight:400}}> · owner 0%</span>}</td>
+          <td><span className="bdg bx">{x.ls.length}</span></td><td>{money(x.rev)}</td><td style={{fontWeight:700}}>{money(x.due)}</td>
+          <td style={{color:"var(--green)"}}>{money(x.paid)}</td>
+          <td style={{fontWeight:700,color:x.bal>0?"var(--red)":"var(--mu)"}}>{x.bal>0?money(x.bal):"—"}</td>
+          <td><span className="btn btn-s btn-sm">Statement →</span></td></tr>)}
+          <tr style={{background:"var(--stripe)"}}><td style={{fontWeight:800}}>Total</td><td style={{fontWeight:700}}>{inRange.length}</td><td style={{fontWeight:700}}>{money(T("rev"))}</td><td style={{fontWeight:800}}>{money(T("due"))}</td><td style={{fontWeight:700,color:"var(--green)"}}>{money(T("paid"))}</td><td style={{fontWeight:800,color:T("bal")>0?"var(--red)":"var(--mu)"}}>{money(T("bal"))}</td><td></td></tr>
+        </tbody></table></div>}
+      <div style={{fontSize:11.5,color:"var(--mu)",marginTop:10}}>Pay = load amount × the dispatcher's % saved on each load. Cancelled loads are never counted. Click a dispatcher to see every load, print a statement, or mark it paid.</div>
+    </>}
+    {tab==="hist"&&(hist.length===0?<div className="card" style={{padding:30,textAlign:"center",color:"var(--mu)"}}>No payments recorded yet. Open a dispatcher's statement and click "Mark as paid".</div>:
+      <div className="tw"><table><thead><tr><th>Paid on</th><th>Dispatcher</th><th>Period</th><th>Loads</th><th>Amount</th><th>Recorded by</th><th>Note</th><th></th></tr></thead>
+        <tbody>{hist.map(p=>{const ls=loads.filter(l=>(p.loadIds||[]).includes(l.id));return(<tr key={p.id}>
+          <td>{fd(p.paidAt)}</td><td style={{fontWeight:700}}>{p.disp}</td><td style={{fontSize:12}}>{fd(p.from)} – {fd(p.to)}</td><td><span className="bdg bx">{p.loads}</span></td>
+          <td style={{fontWeight:700,color:"var(--green)"}}>{money(p.amount)}</td><td style={{fontSize:12}}>{p.by}</td><td style={{fontSize:12,color:"var(--sub)"}}>{p.note||"—"}</td>
+          <td><div style={{display:"flex",gap:4}}><button className="btn btn-s btn-sm" onClick={()=>printStatement(p.disp,ls,fd(p.from)+" – "+fd(p.to),"Paid "+fd(p.paidAt)+" · "+money(p.amount)+(p.note?" · "+p.note:""))}>Print</button><button className="btn btn-s btn-sm" onClick={()=>undo(p)}>Undo</button></div></td></tr>);})}</tbody></table></div>)}
+  </div>);
+}
+
 function Performance({ctx}){
   const{loads,users,apiKey}=ctx;
   const isOwnerDisp=(dispName)=>{const u=users?.find(u=>u.name===dispName);return u&&(u.id===1||u.id===2);};
@@ -3267,14 +3918,18 @@ function Performance({ctx}){
   const[toDate,setTo]=useState("");
   const[drvFilter,setDrvF]=useState("All");
   const[dispFilter,setDispF]=useState("All");
+  const[carFilter,setCarF]=useState("All");
   const[aiInsights,setAI]=useState("");
   const[aiLoading,setAIL]=useState(false);
+  const[view,setView]=useState("overview");
   const now=new Date();
 
   const allDrivers=[...new Set(loads.map(l=>l.driver).filter(Boolean))].sort();
   const allDisps=[...new Set(loads.map(l=>l.dispatcher).filter(Boolean))].sort();
+  const allCars=[...new Set(loads.map(l=>l.carrier).filter(Boolean))].sort();
 
   const filtered=loads.filter(l=>{
+    if(l.cancelled||l.excl||l.status==="Cancelled"||l.manualStatus==="Cancelled")return false;// cancelled loads are not revenue (still listed on the Load Board)
     const d=new Date(l.date||l.ts);
     if(fromDate||toDate){
       if(isNaN(d))return false;
@@ -3284,13 +3939,14 @@ function Performance({ctx}){
       if(period!=="all"){
         if(!l.date&&!l.ts)return false;
         if(isNaN(d))return false;
-        if(period==="day")return d.toDateString()===now.toDateString()&&matchDrv(l)&&matchDisp(l);
+        if(period==="day")return d.toDateString()===now.toDateString()&&matchDrv(l)&&matchDisp(l)&&matchCar(l);
         if(period==="week"){const wk=new Date(now);wk.setDate(now.getDate()-7);if(d<wk)return false;}
         if(period==="month"&&(d.getMonth()!==now.getMonth()||d.getFullYear()!==now.getFullYear()))return false;
       }
     }
-    return matchDrv(l)&&matchDisp(l);
+    return matchDrv(l)&&matchDisp(l)&&matchCar(l);
   });
+  function matchCar(l){return carFilter==="All"||(l.carrier||"")===(carFilter);}
   function matchDrv(l){return drvFilter==="All"||(l.driver||"")===(drvFilter);}
   function matchDisp(l){return dispFilter==="All"||(l.dispatcher||"")===(dispFilter);}
 
@@ -3336,16 +3992,17 @@ function Performance({ctx}){
 
   return(<>
     <div className="tb">
-      <div><div className="pt">Performance</div><div className="ps">Revenue by driver, carrier, dispatcher</div></div>
-      <div style={{display:"flex",gap:5,background:"var(--sf)",border:"1px solid var(--b)",borderRadius:8,padding:3}}>
+      <div style={{display:"flex",alignItems:"center",gap:14,flexWrap:"wrap"}}><div><div className="pt">Performance</div><div className="ps">{view==="salaries"?"Dispatcher pay by date range, statements and payments":"Revenue by driver, carrier, dispatcher"}</div></div>
+        <div style={{display:"flex",gap:4}}>{[["overview","Overview"],["salaries","Salaries"]].map(([k,l])=><button key={k} className={"btn btn-sm "+(view===k?"btn-p":"btn-s")} onClick={()=>setView(k)}>{l}</button>)}</div></div>
+      {view==="overview"&&<div style={{display:"flex",gap:5,background:"var(--sf)",border:"1px solid var(--b)",borderRadius:8,padding:3}}>
         {["day","week","month","all"].map(p=>(
           <button key={p} onClick={()=>{sp(p);setFrom("");setTo("");}} style={{padding:"5px 12px",borderRadius:6,border:"none",fontSize:12,fontWeight:600,cursor:"pointer",background:period===p&&!fromDate&&!toDate?"var(--card)":"transparent",color:period===p&&!fromDate&&!toDate?"var(--tx)":"var(--mu)",fontFamily:"inherit"}}>
             {p==="day"?"Today":p==="week"?"Week":p==="month"?"Month":"All Time"}
           </button>
         ))}
-      </div>
+      </div>}
     </div>
-    <div className="con">
+    {view==="salaries"?<Salaries ctx={ctx} isOwnerDisp={isOwnerDisp} dispPct={dispPct}/>:<div className="con">
       {/* Filters */}
       <div style={{display:"flex",gap:10,marginBottom:14,flexWrap:"wrap",alignItems:"center",background:"var(--sf)",border:"1px solid var(--b)",borderRadius:8,padding:"10px 14px"}}>
         <div style={{display:"flex",alignItems:"center",gap:6}}>
@@ -3364,7 +4021,11 @@ function Performance({ctx}){
           <option value="All">All Dispatchers</option>
           {allDisps.map(d=><option key={d} value={d}>{d}</option>)}
         </select>
-        {(fromDate||toDate||drvFilter!=="All"||dispFilter!=="All")&&<button onClick={()=>{setFrom("");setTo("");setDrvF("All");setDispF("All");}} className="btn btn-s btn-sm">✕ Clear</button>}
+        <select value={carFilter} onChange={e=>setCarF(e.target.value)} style={{fontSize:12,padding:"4px 8px",background:"var(--card)",border:"1px solid var(--b)",borderRadius:6,color:"var(--tx)"}}>
+          <option value="All">All Carriers</option>
+          {allCars.map(c=><option key={c} value={c}>{c}</option>)}
+        </select>
+        {(fromDate||toDate||drvFilter!=="All"||dispFilter!=="All"||carFilter!=="All")&&<button onClick={()=>{setFrom("");setTo("");setDrvF("All");setDispF("All");setCarF("All");}} className="btn btn-s btn-sm">✕ Clear</button>}
         <button onClick={genInsights} className="btn btn-p btn-sm" disabled={aiLoading} style={{marginLeft:"auto"}}>{aiLoading?"⏳ Analyzing...":"✨ AI Insights"}</button>
       </div>
 
@@ -3420,7 +4081,7 @@ function Performance({ctx}){
           </div>
         </div>
       </>}
-    </div>
+    </div>}
   </>);
 }
 
@@ -3443,7 +4104,7 @@ async function sbApi(path,{method="GET",body,prefer}={}){
   return d;
 }
 
-function Leads({isAdmin,myEmail}){
+function Leads({isAdmin,myEmail,readOnly}){
   const[leads,setLeads]=useState(null);const[err,setErr]=useState("");
   const[stage,setStage]=useState("open");// open | all | a stage id
   const[owner,setOwner]=useState("All");
@@ -3483,10 +4144,10 @@ function Leads({isAdmin,myEmail}){
   return(<>
     <div className="tb">
       <div><div className="pt">🎯 Leads Pipeline</div><div className="ps">{isAdmin?"All leads — assign a closer to Interested leads, then mark Closed or Lost":"Your leads — mark them Interested when ready; an admin assigns a closer. Leads transferred to you appear here to close."}</div></div>
-      <div style={{display:"flex",gap:8}}>
+      {readOnly?<span className="bdg ba" title="An admin set your leads access to view only">View only</span>:<div style={{display:"flex",gap:8}}>
         <button className="btn btn-s" onClick={()=>setImp(true)}>📂 Import CSV</button>
         <button className="btn btn-p" onClick={()=>setEdit({})}>+ New Lead</button>
-      </div>
+      </div>}
     </div>
     <div className="con">
       <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:10}}>
@@ -3529,6 +4190,7 @@ function Leads({isAdmin,myEmail}){
           </div>}
           {l.notes&&<div style={{fontSize:12,marginTop:8,whiteSpace:"pre-wrap",background:"var(--sf)",borderRadius:6,padding:"6px 10px"}}>{l.notes}</div>}
           <div style={{display:"flex",gap:6,flexWrap:"wrap",marginTop:10,alignItems:"center"}}>
+            {!readOnly&&<>
             {open&&(own||isAdmin)&&l.stage==="new"&&<button className="btn btn-s btn-sm" disabled={busy} onClick={()=>save({stage:"interested"},l.id)}>→ Interested</button>}
             {open&&isAdmin&&["new","interested"].includes(l.stage)&&xfer!==l.id&&<button className="btn btn-p btn-sm" disabled={busy} onClick={()=>{setXfer(l.id);setXferTo(closers[0]?.email||"");}}>→ Transfer to Closer</button>}
             {xfer===l.id&&<>
@@ -3539,6 +4201,7 @@ function Leads({isAdmin,myEmail}){
             {(isAdmin||(l.stage==="transferred"&&l.closer_email===myEmail))&&open&&<><button className="btn btn-sm" style={{background:"var(--green)",color:"#fff"}} disabled={busy} onClick={()=>close(l)}>✓ Closed</button><button className="btn btn-d btn-sm" disabled={busy} onClick={()=>lose(l)}>✕ Lost</button></>}
             {isAdmin&&!open&&<button className="btn btn-s btn-sm" disabled={busy} onClick={()=>save({stage:"transferred"},l.id)}>↺ Reopen</button>}
             {((own&&open)||isAdmin||(open&&l.closer_email===myEmail))&&<button className="btn btn-s btn-sm" onClick={()=>setEdit(l)}>Edit</button>}
+            </>}
             <span style={{marginLeft:"auto",fontSize:10,color:"var(--mu)"}}>Added {d10(l.created_at)}</span>
           </div>
         </div>);})}
@@ -3842,7 +4505,7 @@ function SDRPerformance({users,loads,drivers}){
     let active=0,mRev=0,mCom=0,mLoads=0,tCom=0;
     (u.sdrTrucks||[]).forEach(t=>{
       const nm=(t.driver||"").toUpperCase();const rate=SDR_TIERS[t.fee]||0;
-      const elig=nl.filter(l=>(l.driver||"").toUpperCase()===nm&&sdrEligible(l)&&loadDt(l)).sort((a,b)=>loadDt(a)-loadDt(b));
+      const elig=nl.filter(l=>(l.driver||"").toUpperCase()===nm&&sdrEligible(l)&&!hiddenFrom(l,"sdr")&&loadDt(l)).sort((a,b)=>loadDt(a)-loadDt(b));
       const start=t.start?new Date(t.start+"T00:00"):(elig[0]?loadDt(elig[0]):null);if(!start)return;
       const end=new Date(start.getFullYear(),start.getMonth()+SDR_MONTHS,start.getDate());
       if(now<end)active++;
@@ -3912,7 +4575,7 @@ function CarrierPortal({onLogout}){
 
   const c=data.carrier||{};const fee=Number(c.feePct)||0;
   const all=(data.loads||[]).map(l=>({...l,amount:Number(l.amount)||0,tm:totMiles(l),st:getAutoStatus(l)})).sort((a,b)=>(loadDt(b)||0)-(loadDt(a)||0));
-  const live=all.filter(l=>!l.cancelled&&l.st!=="Cancelled");
+  const live=all.filter(l=>!l.cancelled&&!l.excl&&l.st!=="Cancelled");
   const inPeriod=l=>{const d=loadDt(l);if(!d)return period==="all";const k=ym(d);return period==="all"||(period==="year"?k.startsWith(year+"-"):k===month);};
   const pl=live.filter(inPeriod);
   const sum=(a,f)=>a.reduce((s,x)=>s+f(x),0);
@@ -4166,7 +4829,7 @@ function SDRPortal({onLogout}){
     <button className="btn btn-s btn-sm" style={{marginLeft:"auto"}} onClick={onLogout}>Sign Out</button>
   </div>;
   const page=c=><div style={{minHeight:"100vh",background:"var(--bg)"}}>{tabs}{c}</div>;
-  if(tab==="leads")return page(<Leads isAdmin={false} myEmail={_auth?.email}/>);
+  if(tab==="leads")return page(<Leads isAdmin={false} myEmail={_auth?.email} readOnly={!!(data&&data.perms&&data.perms.leads===false)}/>);
   if(tab==="board")return page(<Leaderboard myName={data?.name}/>);
   if(!data)return page(<div style={{padding:40,textAlign:"center",color:"var(--mu)"}}>{err||"Loading…"}</div>);
   const loads=(data.loads||[]).map(l=>({...l,amount:Number(l.amount)||0}));
@@ -4222,7 +4885,7 @@ function SDRView({me,loads,drivers,onLogout,exitLabel}){
       </div>
       {period==="month"&&<select value={month} onChange={e=>setMonth(e.target.value)}>{allMonths.map(k=><option key={k} value={k}>{mLabel(k)}</option>)}</select>}
       {period==="year"&&<select value={year} onChange={e=>setYear(e.target.value)}>{allYears.map(y=><option key={y} value={y}>{y}</option>)}</select>}
-      <button className="btn btn-s" onClick={onLogout}>{exitLabel||"Sign Out"}</button>
+      {exitLabel&&<button className="btn btn-s" onClick={onLogout}>{exitLabel}</button>}
     </div>
   );
   const header=(title,sub)=>(
@@ -4289,28 +4952,44 @@ function SDRView({me,loads,drivers,onLogout,exitLabel}){
           <div className="mc"><div className="ml">{periodLabel} Commission</div><div className="mv cg">{fmt(pCom)}</div></div>
           <div className="mc"><div className="ml">Total Commission to Date</div><div className="mv cg">{fmt(totCom)}</div></div>
         </div>
-        {trucks.length===0&&<div style={{textAlign:"center",padding:40,color:"var(--mu)"}}>No trucks assigned yet. Contact Vessel Solutions.</div>}
-        {trucks.map(t=>{const[sc,st]=status(t);return(
-          <div key={t.driver} className="card" onClick={()=>setSel(t.driver)} style={{marginBottom:12,padding:16,cursor:"pointer"}}>
-            <div style={{display:"flex",justifyContent:"space-between",flexWrap:"wrap",gap:8,marginBottom:10}}>
-              <div>
-                <div style={{fontWeight:800,fontSize:15}}>{t.driver}{t.drv.truck?<span style={{color:"var(--mu)",fontWeight:400,fontSize:12}}> · Truck {t.drv.truck}</span>:null}</div>
-                <div style={{fontSize:11,color:"var(--mu)"}}>{t.drv.carrier||""}</div>
-              </div>
-              <div style={{display:"flex",gap:6,flexWrap:"wrap",alignItems:"center"}}>
-                <span className="bdg bx">Dispatch fee {t.fee}%</span>
-                <span className="bdg ba">Your rate {t.rate}%</span>
-                <span className={"bdg "+sc}>{st}</span>
-              </div>
-            </div>
-            <div style={{display:"flex",gap:18,flexWrap:"wrap",alignItems:"center",fontSize:12}}>
-              <div><span style={{color:"var(--mu)"}}>Loads </span><b>{t.pLoads.length}</b></div>
-              <div><span style={{color:"var(--mu)"}}>Revenue </span><b style={{color:"var(--acc)"}}>{fmt(t.pRev)}</b></div>
-              <div><span style={{color:"var(--mu)"}}>Commission </span><b style={{color:"var(--green)"}}>{fmt(t.pCom)}</b></div>
-              <div><span style={{color:"var(--mu)"}}>To date </span><b style={{color:"var(--green)"}}>{fmt(t.totCom)}</b></div>
-              <span className="btn btn-s btn-sm" style={{marginLeft:"auto"}}>Open truck →</span>
-            </div>
-          </div>);})}
+        {trucks.length===0?<div className="card" style={{textAlign:"center",padding:40,color:"var(--mu)"}}>No trucks assigned yet. Contact Vessel Solutions.</div>:(()=>{
+          const myNames=new Set(trucks.map(t=>(t.driver||"").toUpperCase()));
+          const tOf=l=>trucks.find(t=>(t.driver||"").toUpperCase()===(l.driver||"").toUpperCase());
+          const prog=loads.filter(l=>myNames.has((l.driver||"").toUpperCase())&&!l.cancelled&&!l.excl&&l.status!=="Cancelled"&&getAutoStatus(l)!=="Delivered").sort((a,b)=>(a.pu||"").localeCompare(b.pu||""));
+          const counted=trucks.flatMap(t=>t.pLoads.map(l=>({l,t}))).sort((a,b)=>loadDt(b.l)-loadDt(a.l));
+          const fd=s=>{if(!s)return"—";const d=new Date(String(s).slice(0,10)+"T12:00");return isNaN(d)?s:d.toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"});};
+          return(<>
+          <div className="sh"><div className="st">Revenue by truck — {periodLabel}</div><span style={{fontSize:12,color:"var(--mu)"}}>Click a truck for its full history</span></div>
+          <div className="tw" style={{marginBottom:18}}><table><thead><tr><th>Truck</th><th>Carrier</th><th>Status</th><th>Loads</th><th>Truck revenue</th><th>Your %</th><th>Your commission</th><th>Revenue to date</th><th>Commission to date</th><th></th></tr></thead>
+            <tbody>{trucks.map(t=>{const[sc,st]=status(t);return(<tr key={t.driver} style={{cursor:"pointer"}} onClick={()=>setSel(t.driver)}>
+              <td><b>{t.driver}</b>{t.drv.truck&&<div style={{fontSize:11,color:"var(--mu)"}}>Truck {t.drv.truck}</div>}</td>
+              <td style={{fontSize:12}}>{t.drv.carrier||"—"}</td>
+              <td><span className={"bdg "+sc}>{st}</span></td>
+              <td>{t.pLoads.length}</td>
+              <td style={{fontWeight:600}}>{fmt(t.pRev)}</td>
+              <td><b>{t.rate}%</b><div style={{fontSize:11,color:"var(--mu)"}}>dispatch fee {t.fee}%</div></td>
+              <td style={{fontWeight:700,color:"var(--green)"}}>{fmt(t.pCom)}</td>
+              <td>{fmt(t.totRev)}</td>
+              <td style={{color:"var(--green)"}}>{fmt(t.totCom)}</td>
+              <td><span className="btn btn-s btn-sm">Open →</span></td></tr>);})}
+              {trucks.length>1&&<tr style={{background:"var(--stripe)"}}><td colSpan={3} style={{fontWeight:800}}>Total</td><td style={{fontWeight:700}}>{sum(trucks,t=>t.pLoads.length)}</td><td style={{fontWeight:700}}>{fmt(pRev)}</td><td></td><td style={{fontWeight:800,color:"var(--green)"}}>{fmt(pCom)}</td><td style={{fontWeight:700}}>{fmt(sum(trucks,t=>t.totRev))}</td><td style={{fontWeight:800,color:"var(--green)"}}>{fmt(totCom)}</td><td></td></tr>}
+            </tbody></table></div>
+          {prog.length>0&&<>
+            <div className="sh"><div className="st">Loads in progress</div><span style={{fontSize:12,color:"var(--mu)"}}>These count toward your commission once delivered</span></div>
+            <div className="tw" style={{marginBottom:18}}><table><thead><tr><th>Pickup</th><th>Delivery</th><th>Truck</th><th>Route</th><th>Status</th><th>Revenue</th><th>Est. commission</th></tr></thead>
+              <tbody>{prog.map(l=>{const t=tOf(l);const s=getAutoStatus(l);return(<tr key={l.id}>
+                <td>{fd(l.pu)}</td><td>{fd(l.dlv)}</td><td style={{fontWeight:600}}>{l.driver}</td><td style={{fontSize:12}}>{route(l)}</td>
+                <td><span className={"bdg "+(s==="In Transit"?"ba":"bb")}>{s}</span></td>
+                <td>{fmt(Number(l.amount)||0)}</td><td style={{color:"var(--mu)"}}>{t?fmt((Number(l.amount)||0)*t.rate/100):"—"}</td></tr>);})}</tbody></table></div>
+          </>}
+          <div className="sh"><div className="st">Completed loads — {periodLabel}</div><span style={{fontSize:12,color:"var(--mu)"}}>{counted.length} load{counted.length===1?"":"s"} counted</span></div>
+          {counted.length===0?<div className="card" style={{textAlign:"center",padding:30,color:"var(--mu)"}}>No completed loads in this period yet.</div>:
+          <div className="tw"><table><thead><tr><th>Delivered</th><th>Truck</th><th>Route</th><th>Miles</th><th>$/Mile</th><th>Revenue</th><th>Your %</th><th>Your commission</th></tr></thead>
+            <tbody>{counted.map(({l,t})=>{const mi=Number(l.miles)||0;return(<tr key={l.id}>
+              <td>{d10(loadDt(l))}</td><td style={{fontWeight:600}}>{t.driver}</td><td style={{fontSize:12}}>{route(l)}</td><td>{mi||"—"}</td>
+              <td>{mi?"$"+((l.amount||0)/mi).toFixed(2):"—"}</td><td style={{color:"var(--green)"}}>{fmt(l.amount)}</td><td>{t.rate}%</td>
+              <td style={{fontWeight:700,color:"var(--green)"}}>{fmt((l.amount||0)*t.rate/100)}</td></tr>);})}</tbody></table></div>}
+          </>);})()}
         <div style={{fontSize:10,color:"var(--mu)",marginTop:10}}>Eligible revenue = completed loads dispatched by Vessel Solutions for your referred trucks, excluding cancelled loads. Commission is calculated and paid at the end of each month. Figures are for tracking only and are subject to final monthly statement.</div>
       </div>
     </div>
@@ -4322,7 +5001,7 @@ function Chat({ctx}){
   const{chats,setChats,sess,users}=ctx;
   const[msg,sm]=useState("");const[to,st]=useState("ALL");
   const ref=useRef(null);
-  useEffect(()=>ref.current?.scrollIntoView({behavior:"smooth"}),[chats]);
+  useEffect(()=>{ref.current?.scrollIntoView({behavior:"smooth"});},[chats]);
   const send=()=>{
     if(!msg.trim())return;
     const n=new Date();const ts=String(n.getMonth()+1).padStart(2,"0")+"/"+String(n.getDate()).padStart(2,"0")+" "+String(n.getHours()).padStart(2,"0")+":"+String(n.getMinutes()).padStart(2,"0");
