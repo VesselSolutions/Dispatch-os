@@ -1015,6 +1015,8 @@ function MainApp({sess,setSess,logout}){
   const guard=(a,label,fn)=>can(a)?fn:(()=>{alert("View only: you don't have permission to change "+label+". Ask an admin if you need to.");});
   // Loads an admin hid from dispatchers are not shown to them; saving keeps those loads untouched.
   const visLoads=isAdmin?loads:loads.filter(l=>!hiddenFrom(l,"dispatcher"));
+  // Add Load for every dispatcher: only brand-new loads are kept, existing loads are never changed from here.
+  const addLoadsOnly=v=>{const next=typeof v==="function"?v(visLoads):v;const ids=new Set(visLoads.map(x=>x&&x.id));const add=(next||[]).filter(x=>x&&!ids.has(x.id));if(add.length)setLoadsVis(prev=>[...prev,...add]);};
   const setLoadsVis=isAdmin?setLoads:(v=>setLoads(prev=>{const hid=prev.filter(l=>hiddenFrom(l,"dispatcher"));const next=typeof v==="function"?v(prev.filter(l=>!hiddenFrom(l,"dispatcher"))):v;const ids=new Set(next.map(x=>x&&x.id));return[...next,...hid.filter(h=>!ids.has(h.id))];}));
   // Admin alert: interested leads waiting for a closer (red badge on "Leads")
   const[leadAlert,setLeadAlert]=useState(0);
@@ -1030,7 +1032,7 @@ function MainApp({sess,setSess,logout}){
   const unread=(chats||[]).filter(c=>c&&c.from!==sess.name&&(c.to==="ALL"||!c.to||c.to===sess.name)&&(Number(c.id)||0)>chatSeen).length;
   const ctx={sess:{...sess,pct:sessPct},isAdmin,can,users,setUsers,loads:visLoads,setLoads:guard("loads","loads",setLoadsVis),myLoads,carriers,setCar:guard("carriers","carriers / the blacklist",setCar),drivers,setDrv:guard("drivers","drivers",setDrv),invoices,setInv,chats,setChats,ops,setOps:guard("ops","the Daily Ops Plan",setOps),unfact,podAlert,apiKey};
   const nav=[
-    {s:"Operations"},{id:"dash",l:"Dashboard",i:"📊"},{id:"loads",l:"Load Board",i:"🚛"},...(can("loads")?[{id:"add",l:"Add Load",i:"➕"},{id:"import",l:"Import CSV",i:"📂"}]:[]),
+    {s:"Operations"},{id:"dash",l:"Dashboard",i:"📊"},{id:"loads",l:"Load Board",i:"🚛"},{id:"add",l:"Add Load",i:"➕"},...(can("loads")?[{id:"import",l:"Import CSV",i:"📂"}]:[]),
     ...(isAdmin?[{s:"Finance"},{id:"fact",l:"Factoring",i:"💰",badge:podAlert},{id:"aifact",l:"AI Factoring",i:"🤖"},{id:"inv",l:"Invoices",i:"🧾"}]:can("fact")?[{s:"Finance"},{id:"fact",l:"Factoring",i:"💰",badge:podAlert},{id:"aifact",l:"AI Factoring",i:"🤖"}]:[]),
     {s:"Dispatch"},{id:"ops",l:"Daily Ops Plan",i:"📋"},{id:"drv",l:"Drivers",i:"👤"},
     {s:"Sales"},{id:"leads",l:"Leads",i:"🎯",badge:leadAlert},{id:"board",l:"SDR Leaderboard",i:"🏆"},...(isAdmin?[{id:"sdrperf",l:"SDR Performance",i:"📈"}]:[]),
@@ -1090,7 +1092,7 @@ function MainApp({sess,setSess,logout}){
       <div className="main">
         {tab==="dash"  &&<Dash ctx={ctx} setTab={setTab} Mob={MobBtn}/>}
         {tab==="loads" &&<LoadBoard ctx={ctx} setTab={setTab} Mob={MobBtn}/>}
-        {tab==="add"   &&<AddLoad ctx={ctx} setTab={setTab} Mob={MobBtn}/>}
+        {tab==="add"   &&<AddLoad ctx={isAdmin||can("loads")?ctx:{...ctx,setLoads:addLoadsOnly}} setTab={setTab} Mob={MobBtn}/>}
         {tab==="import"&&<CSVImport ctx={ctx} setTab={setTab}/>}
         {tab==="fact"  &&(isAdmin||can("fact"))&&<Factoring ctx={isAdmin?ctx:{...ctx,setLoads:setLoadsVis}}/>}
         {tab==="aifact"&&(isAdmin||can("fact"))&&<AIFact ctx={isAdmin?ctx:{...ctx,setLoads:setLoadsVis}}/>}
@@ -1425,8 +1427,8 @@ function LoadBoard({ctx,setTab,Mob}){
               <D k="Carrier">{l.carrier||"—"}</D>
               <D k="Driver">{l.driver||"—"}</D>
               <D k="Broker"><span style={{color:"var(--blue)"}}>{l.broker||"—"}</span>{l.brokerMC&&<span style={{color:"var(--mu)",fontFamily:"monospace",fontSize:11}}> · MC {l.brokerMC}</span>}</D>
-              <D k="Pickup">{l.pickup||"—"}<div style={{fontSize:11,color:"var(--mu)"}}>{l.pu||""}{l.puTime?" · "+l.puTime:""}</div></D>
-              <D k="Delivery">{l.delivery||"—"}<div style={{fontSize:11,color:"var(--mu)"}}>{l.dlv||""}{l.dlvTime?" · "+l.dlvTime:""}</div></D>
+              <D k="Pickup">{l.pickup||"—"}<div style={{fontSize:11,color:"var(--mu)"}}>{l.pu||""}{puWin(l)?" · "+puWin(l):""}</div></D>
+              <D k="Delivery">{l.delivery||"—"}<div style={{fontSize:11,color:"var(--mu)"}}>{l.dlv||""}{dlvWin(l)?" · "+dlvWin(l):""}</div></D>
               <D k="Amount"><b style={{color:"var(--green)"}}>${l.amount?.toLocaleString()}</b></D>
               <D k="Miles (incl. deadhead)">{tm?tm.toLocaleString():"—"}{parseFloat(l.dh)>0&&<span style={{fontSize:11,color:"var(--mu)"}}> ({(parseFloat(l.miles)||0).toLocaleString()} + {parseFloat(l.dh).toLocaleString()} DH)</span>}</D>
               <D k="RPM (incl. deadhead)"><span style={{color:rpm?(rpmOk?"var(--green)":"var(--red)"):"var(--mu)",fontWeight:600}}>{rpm?"$"+rpm:"—"}</span></D>
@@ -1536,8 +1538,8 @@ function LoadDetail({load,onClose,onUpdate,onFile}){
             <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"0 16px"}}>
               <div>📍 From: <strong>{load.pickup}</strong></div>
               <div>📍 To: <strong>{load.delivery}</strong></div>
-              <div>📅 PU: <strong>{load.pu}</strong>{load.puTime&&<span style={{color:"var(--mu)",marginLeft:6,fontSize:11}}>🕐 {load.puTime}</span>}</div>
-              <div>📅 DLV: <strong>{load.dlv}</strong>{load.dlvTime&&<span style={{color:"var(--mu)",marginLeft:6,fontSize:11}}>🕐 {load.dlvTime}</span>}</div>
+              <div>📅 PU: <strong>{load.pu}</strong>{puWin(load)&&<span style={{color:"var(--mu)",marginLeft:6,fontSize:11}}>🕐 {puWin(load)}</span>}</div>
+              <div>📅 DLV: <strong>{load.dlv}</strong>{dlvWin(load)&&<span style={{color:"var(--mu)",marginLeft:6,fontSize:11}}>🕐 {dlvWin(load)}</span>}</div>
               <div>💵 Amount: <strong style={{color:"var(--green)"}}>${load.amount?.toLocaleString()}</strong></div>
               <div>📏 Miles: <strong>{load.miles||"—"}</strong>{load.miles&&load.amount?<span style={{color:"var(--acc)",marginLeft:6,fontSize:11}}>${(load.amount/load.miles).toFixed(2)}/mi</span>:""}</div>
               <div>🚛 Driver: <strong>{load.driver||"—"}</strong></div>
@@ -1622,11 +1624,28 @@ function LoadDetail({load,onClose,onUpdate,onFile}){
   );
 }
 
+// Pickup / delivery time: Appt = one time, FCFS = window (from - to), 24 hrs = no time. Old loads (no type) show the time as before.
+const t12=t=>{if(!t)return"";const[h,m]=String(t).split(":").map(Number);if(isNaN(h))return t;return((h%12)||12)+":"+String(m||0).padStart(2,"0")+(h<12?" AM":" PM");};
+const winStr=(type,t1,t2)=>type==="24h"?"24 hrs":type==="fcfs"?("FCFS "+(t1?t12(t1):"")+(t2?" – "+t12(t2):"")).trim():t1?(type==="appt"?"Appt ":"")+t12(t1):"";
+const puWin=l=>winStr(l.puType,l.puTime,l.puTimeEnd);
+const dlvWin=l=>winStr(l.dlvType,l.dlvTime,l.dlvTimeEnd);
+function TimeWin({label,f,k,set}){
+  const ty=f[k+"Type"]||"appt";
+  const pick=v=>{set(k+"Type",v);if(v==="24h"){set(k+"Time","");set(k+"TimeEnd","");}if(v==="appt")set(k+"TimeEnd","");};
+  const B=(v,l)=><button type="button" className={"btn btn-sm "+(ty===v?"btn-p":"btn-s")} style={{flex:1,justifyContent:"center"}} onClick={()=>pick(v)}>{l}</button>;
+  return <div className="fl"><label>{label}</label>
+    <div style={{display:"flex",gap:4,marginBottom:6}}>{B("appt","Appt")}{B("fcfs","FCFS")}{B("24h","24 hrs")}</div>
+    {ty==="appt"&&<input type="time" value={f[k+"Time"]||""} onChange={e=>set(k+"Time",e.target.value)}/>}
+    {ty==="fcfs"&&<div style={{display:"flex",gap:6,alignItems:"center"}}><input type="time" title="From" value={f[k+"Time"]||""} onChange={e=>set(k+"Time",e.target.value)} style={{flex:1,minWidth:0}}/><span style={{fontSize:11,color:"var(--mu)"}}>to</span><input type="time" title="Till" value={f[k+"TimeEnd"]||""} onChange={e=>set(k+"TimeEnd",e.target.value)} style={{flex:1,minWidth:0}}/></div>}
+    {ty==="24h"&&<div style={{fontSize:12,color:"var(--mu)",padding:"7px 0"}}>Open 24 hours, no time needed</div>}
+  </div>;
+}
 function ExModal({load,onClose,onSave,isAdmin,feeEdit=isAdmin}){
   const[f,sf]=useState({
     loadNum:load.loadNum||"",carrier:load.carrier||"",driver:load.driver||"",
     pickup:load.pickup||"",delivery:load.delivery||"",
     pu:load.pu||"",dlv:load.dlv||"",puTime:load.puTime||"",dlvTime:load.dlvTime||"",
+    puType:load.puType||"appt",puTimeEnd:load.puTimeEnd||"",dlvType:load.dlvType||"appt",dlvTimeEnd:load.dlvTimeEnd||"",
     amount:load.amount||"",miles:load.miles||"",dh:load.dh||"",
     broker:load.broker||"",brokerMC:load.brokerMC||"",brokerEmail:load.brokerEmail||"",brokerPhone:load.brokerPhone||"",
     status:load.status||"",factoring:load.factoring||"NO",loadType:load.loadType||"Dry Van",
@@ -1657,9 +1676,9 @@ function ExModal({load,onClose,onSave,isAdmin,feeEdit=isAdmin}){
               <div className="fl"><label>Pickup Location</label><input value={f.pickup} onChange={e=>u("pickup",e.target.value)}/></div>
               <div className="fl"><label>Delivery Location</label><input value={f.delivery} onChange={e=>u("delivery",e.target.value)}/></div>
               <div className="fl"><label>Pickup Date</label><input type="date" value={f.pu} onChange={e=>u("pu",e.target.value)}/></div>
-              <div className="fl"><label>Pickup Time</label><input type="time" value={f.puTime} onChange={e=>u("puTime",e.target.value)}/></div>
+              <TimeWin label="Pickup Time" f={f} k="pu" set={u}/>
               <div className="fl"><label>Delivery Date</label><input type="date" value={f.dlv} onChange={e=>u("dlv",e.target.value)}/></div>
-              <div className="fl"><label>Delivery Time</label><input type="time" value={f.dlvTime} onChange={e=>u("dlvTime",e.target.value)}/></div>
+              <TimeWin label="Delivery Time" f={f} k="dlv" set={u}/>
             </div>
             <Section title="Financials"/>
             <div className="fg">
@@ -1706,7 +1725,7 @@ function ExModal({load,onClose,onSave,isAdmin,feeEdit=isAdmin}){
 // ADD LOAD
 function AddLoad({ctx,setTab,Mob}){
   const{loads,setLoads,carriers,drivers,sess,apiKey}=ctx;
-  const blank={loadNum:"",carrier:"",driver:"",pickup:"",delivery:"",pu:"",dlv:"",puTime:"",dlvTime:"",amount:"",miles:"",dh:"",factoring:"NO",status:"",dispatcher:sess.name,broker:"",brokerMC:"",brokerEmail:"",brokerPhone:"",notes:"",loadType:"Dry Van",poNote:"",pct:(sess.pct??3),rateCon:"",pod:""};
+  const blank={loadNum:"",carrier:"",driver:"",pickup:"",delivery:"",pu:"",dlv:"",puTime:"",dlvTime:"",puType:"appt",puTimeEnd:"",dlvType:"appt",dlvTimeEnd:"",amount:"",miles:"",dh:"",factoring:"NO",status:"",dispatcher:sess.name,broker:"",brokerMC:"",brokerEmail:"",brokerPhone:"",notes:"",loadType:"Dry Van",poNote:"",pct:(sess.pct??3),rateCon:"",pod:""};
   const[f,sf]=useState(blank);
   const[warn,sw]=useState("");
   const[ok,so]=useState(false);
@@ -1924,7 +1943,7 @@ ${textSection}
 
 Look at the images AND the extracted text above. The actual load data (load number, amount, pickup, delivery) may be on a later page — page 1 is often just carrier terms.
 Extract every field and return ONLY a valid JSON object — no markdown, no explanation.
-Fields: loadNum (CRITICAL — check all pages), broker, brokerMC, brokerEmail, brokerPhone, pickup, pickupZip, delivery, deliveryZip, puDate (YYYY-MM-DD), dlvDate (YYYY-MM-DD), puTime (HH:MM), dlvTime (HH:MM), amount (number 100-99999, NEVER 0), miles, loadType (Dry Van/Reefer/Flatbed/Power Only), driver, commodity, weight, temperature.
+Fields: loadNum (CRITICAL — check all pages), broker, brokerMC, brokerEmail, brokerPhone, pickup, pickupZip, delivery, deliveryZip, puDate (YYYY-MM-DD), dlvDate (YYYY-MM-DD), puTime (HH:MM), dlvTime (HH:MM), puType ("appt" if one appointment time, "fcfs" if a time window / first come first served, "24h" if open 24 hours), puTimeEnd (HH:MM, end of FCFS window), dlvType, dlvTimeEnd, amount (number 100-99999, NEVER 0), miles, loadType (Dry Van/Reefer/Flatbed/Power Only), driver, commodity, weight, temperature.
 Return ONLY the JSON object.`;
         const res=await fetch("https://api.anthropic.com/v1/messages",{
           method:"POST",
@@ -1949,6 +1968,8 @@ Return ONLY the JSON object.`;
           sf(x=>({...x,
             loadNum:p.loadNum||x.loadNum,pickup:p.pickup||x.pickup,delivery:p.delivery||x.delivery,
             pu:p.puDate||x.pu,dlv:p.dlvDate||x.dlv,puTime:p.puTime||x.puTime,dlvTime:p.dlvTime||x.dlvTime,
+            ...(["appt","fcfs","24h"].includes(p.puType)?{puType:p.puType,puTimeEnd:p.puType==="fcfs"?(p.puTimeEnd||""):""}:{}),
+            ...(["appt","fcfs","24h"].includes(p.dlvType)?{dlvType:p.dlvType,dlvTimeEnd:p.dlvType==="fcfs"?(p.dlvTimeEnd||""):""}:{}),
             amount:p.amount>=100?p.amount:x.amount,miles:p.miles||x.miles,
             broker:p.broker||x.broker,brokerMC:p.brokerMC||x.brokerMC,
             brokerEmail:p.brokerEmail||x.brokerEmail,brokerPhone:p.brokerPhone||x.brokerPhone,
@@ -2010,9 +2031,9 @@ Return ONLY the JSON object.`;
               <div className="fl"><label>Pickup Location</label><input value={f.pickup} onChange={e=>set("pickup",e.target.value)}/></div>
               <div className="fl"><label>Delivery Location</label><input value={f.delivery} onChange={e=>set("delivery",e.target.value)}/></div>
               <div className="fl"><label>Pickup Date</label><input type="date" value={f.pu} onChange={e=>set("pu",e.target.value)}/></div>
-              <div className="fl"><label>Pickup Time</label><input type="time" value={f.puTime} onChange={e=>set("puTime",e.target.value)}/></div>
+              <TimeWin label="Pickup Time" f={f} k="pu" set={set}/>
               <div className="fl"><label>Delivery Date</label><input type="date" value={f.dlv} onChange={e=>set("dlv",e.target.value)}/></div>
-              <div className="fl"><label>Delivery Time</label><input type="time" value={f.dlvTime} onChange={e=>set("dlvTime",e.target.value)}/></div>
+              <TimeWin label="Delivery Time" f={f} k="dlv" set={set}/>
               <div className="fl"><label>Amount ($)</label><input type="number" value={f.amount} onChange={e=>set("amount",e.target.value)}/></div>
               <div className="fl"><label>Loaded Miles</label><input type="number" value={f.miles} onChange={e=>set("miles",e.target.value)}/></div>
               <div className="fl"><label>Broker Name</label><input placeholder="Auto-checks blacklist" value={f.broker} onChange={e=>set("broker",e.target.value)}/></div>
@@ -2951,7 +2972,7 @@ function DailyOps({ctx}){
         </>}
         {L&&(r.g==="pickup"||r.g==="loaded"||r.g==="soon")&&<>
           <div><b>{L.loadNum}</b>{" · "+city(L.pickup)+" → "+city(L.delivery)}</div>
-          <div style={{color:"var(--mu)"}}>{r.g==="pickup"?"Pickup "+fmtD(L.pu)+(L.puTime?" "+L.puTime:""):"Delivers "+fmtD(L.dlv)+(L.dlvTime?" "+L.dlvTime:"")}{r.hasNext&&r.g!=="pickup"?" · next load booked":""}</div>
+          <div style={{color:"var(--mu)"}}>{r.g==="pickup"?"Pickup "+fmtD(L.pu)+(puWin(L)?" "+puWin(L):""):"Delivers "+fmtD(L.dlv)+(dlvWin(L)?" "+dlvWin(L):"")}{r.hasNext&&r.g!=="pickup"?" · next load booked":""}</div>
         </>}
         {(r.g==="amazon"||r.g==="off"||(r.manual&&!L&&r.g!=="empty"))&&r.o.loc&&<div>{"📍 "+r.o.loc}</div>}
         {r.o.dest&&<div style={{color:"var(--sub)"}}>Wants to go: <b>{r.o.dest}</b></div>}
