@@ -740,6 +740,7 @@ function syncPodUrls(loadId,urls){
 // Total miles = loaded + deadhead. Used for the Load Board Miles column and every RPM.
 const totMiles=l=>(parseFloat(l.miles)||0)+(parseFloat(l.dh)||0);
 const STATUSES=["Pending","In Transit","Delivered","Cancelled"];
+const BOARD_ST=["Going to Pickup","In Transit","Delivered","Cancelled"];// what the Load Board shows (getAutoStatus)
 const PO_ST=["Pending","Driver Picked Up","Driver Delivered","Delivered","Cancelled"];
 const COMPANY={name:"Vessel Solutions",url:"vesselsolutions.io",factEmail:"Cashapp@rtsfinancial.com"};
 // Pod helpers — support both legacy single pod and new multi-pod array
@@ -762,6 +763,11 @@ const SDR_MONTHS=12;// commission window per truck, from its first completed loa
 // Eligible = completed (delivered) and not cancelled
 const sdrEligible=l=>!l.cancelled&&!l.excl&&l.status!=="Cancelled"&&getAutoStatus(l)==="Delivered";
 // Admin-only per-load controls. l.excl: not counted in revenue, pay, commission or invoices. l.hideFrom: roles that can't see the load.
+const _cName=v=>((v||"")+"").trim().toUpperCase();
+const carrRec=(name,carriers)=>(carriers||[]).find(c=>_cName(c.name)===_cName(name))||null;
+const carrInactive=(name,carriers)=>!!(carrRec(name,carriers)||{}).inactive;
+const carrNoFact=(l,carriers)=>!!(carrRec(l&&l.carrier,carriers)||{}).noFactoring;// carrier set to "Factoring: Off"
+const drvNameActive=(name,drivers,carriers)=>{const d=(drivers||[]).find(x=>_cName(x.name)===_cName(name));return !(d&&(d.inactive||carrInactive(d.carrier,carriers)));};
 const hiddenFrom=(l,role)=>Array.isArray(l&&l.hideFrom)&&l.hideFrom.includes(role);
 // Edit permissions per user (Team & Users). Missing = can edit (how it worked before).
 const PERM_AREAS=[{id:"loads",l:"Loads",roles:["dispatcher"]},{id:"drivers",l:"Drivers",roles:["dispatcher"]},{id:"carriers",l:"Carriers & Blacklist",roles:["dispatcher"]},{id:"ops",l:"Daily Ops",roles:["dispatcher"]},{id:"leads",l:"Leads",roles:["dispatcher","sdr"]}];
@@ -937,6 +943,7 @@ function App(){
     if(row.role!=="sdr"){
       const us=await dbGet("vs4_u");
       const f=Array.isArray(us)&&us.find(x=>loginEmail(x)===a.email);
+      if(f&&f.inactive){setAuth(null);throw new Error("This account is inactive. Contact Vessel Solutions.");}
       if(f){const{pw,...rest}=f;s={...rest,email:a.email,role:row.role};}
     }
     setSess(s);sessionStorage.setItem("vs_s",JSON.stringify(s));
@@ -997,6 +1004,7 @@ function MainApp({sess,setSess,logout}){
   const sessPct=(sess.id===1||sess.id===2)?0:((sess.pct??3));
   const isAdmin=sess.role==="admin";// role comes from the server (app_access), not from the editable users list
   const meU=users.find(u=>u.id===sess.id)||{};
+  React.useEffect(()=>{if(meU.inactive){alert("Your account was set to inactive. Contact Vessel Solutions.");logout();}},[meU.inactive]);
   const can=a=>isAdmin||!(meU.perms&&meU.perms[a]===false);
   const guard=(a,label,fn)=>can(a)?fn:(()=>{alert("View only: you don't have permission to change "+label+". Ask an admin if you need to.");});
   // Loads an admin hid from dispatchers are not shown to them; saving keeps those loads untouched.
@@ -1006,9 +1014,14 @@ function MainApp({sess,setSess,logout}){
   const[leadAlert,setLeadAlert]=useState(0);
   React.useEffect(()=>{const q=isAdmin?"leads?select=id&stage=eq.interested":"leads?select=id&stage=eq.transferred&closer_email=eq."+encodeURIComponent(_auth?.email||"");const go=()=>sbApi(q).then(d=>setLeadAlert((d||[]).length)).catch(()=>{});go();const iv=setInterval(go,30000);return()=>clearInterval(iv);},[isAdmin]);
   const myLoads=isAdmin?loads:visLoads.filter(l=>l.dispatcher?.toUpperCase()===sess.name?.toUpperCase());
-  const podAlert=loads.filter(l=>hasPod(l)&&l.factoring!=="YES").length;
-  const unfact=myLoads.filter(l=>l.factoring==="NO"&&l.status==="Delivered").length;
-  const unread=chats.filter(c=>c.from!==sess.name).length;
+  const podAlert=loads.filter(l=>hasPod(l)&&l.factoring!=="YES"&&!carrNoFact(l,carriers)).length;
+  const unfact=myLoads.filter(l=>l.factoring==="NO"&&l.status==="Delivered"&&!carrNoFact(l,carriers)).length;
+  // Team Chat: count only messages meant for you that arrived after you last opened Team Chat (saved per person, per browser)
+  const seenKey="vs4_chat_seen_"+(sess.id||sess.email||sess.name);
+  const[chatSeen,setChatSeen]=useState(()=>{try{return Number(localStorage.getItem(seenKey))||0;}catch{return 0;}});
+  const maxChat=(chats||[]).reduce((m,c)=>Math.max(m,Number(c&&c.id)||0),0);
+  React.useEffect(()=>{if(tab==="chat"&&maxChat>chatSeen){setChatSeen(maxChat);try{localStorage.setItem(seenKey,String(maxChat));}catch{}}},[tab,maxChat]);
+  const unread=(chats||[]).filter(c=>c&&c.from!==sess.name&&(c.to==="ALL"||!c.to||c.to===sess.name)&&(Number(c.id)||0)>chatSeen).length;
   const ctx={sess:{...sess,pct:sessPct},isAdmin,can,users,setUsers,loads:visLoads,setLoads:guard("loads","loads",setLoadsVis),myLoads,carriers,setCar:guard("carriers","carriers / the blacklist",setCar),drivers,setDrv:guard("drivers","drivers",setDrv),invoices,setInv,chats,setChats,ops,setOps:guard("ops","the Daily Ops Plan",setOps),unfact,podAlert,apiKey};
   const nav=[
     {s:"Operations"},{id:"dash",l:"Dashboard",i:"📊"},{id:"loads",l:"Load Board",i:"🚛"},...(can("loads")?[{id:"add",l:"Add Load",i:"➕"},{id:"import",l:"Import CSV",i:"📂"}]:[]),
@@ -1323,10 +1336,10 @@ function LoadBoard({ctx,setTab,Mob}){
     const dFrom=!dateFrom||dateVal>=dateFrom;
     const dTo=!dateTo||dateVal<=dateTo;
     const drvM=!drvF||l.driver?.toLowerCase().includes(drvF.toLowerCase());
-    const factM=factF==="All"||l.factoring===factF;
+    const factM=factF==="All"||(l.factoring===factF&&!(factF==="NO"&&carrNoFact(l,ctx.carriers)));
     const puM=!pickupF||( l.pickup||"").toLowerCase().includes(pickupF.toLowerCase());
     const dlvM=!deliveryF||(l.delivery||"").toLowerCase().includes(deliveryF.toLowerCase());
-    return m&&dFrom&&dTo&&drvM&&factM&&puM&&dlvM&&(fs==="All"||l.status===fs);
+    return m&&dFrom&&dTo&&drvM&&factM&&puM&&dlvM&&(fs==="All"||getAutoStatus(l)===fs);
   }).sort((a,b)=>{
     if(sortBy==="pu")return new Date(a.pu||0)-new Date(b.pu||0);
     if(sortBy==="dlv")return new Date(a.dlv||0)-new Date(b.dlv||0);
@@ -1348,15 +1361,19 @@ function LoadBoard({ctx,setTab,Mob}){
       <input className="si" placeholder="Delivery city..." value={deliveryF} onChange={e=>setDelF(e.target.value)} style={{width:130}}/>
       <select className="si" value={dateType} onChange={e=>setDT(e.target.value)} style={{width:90}}><option value="pu">PU Date</option><option value="dlv">DLV Date</option></select>
       <DateRangePicker from={dateFrom} to={dateTo} onFrom={setDF} onTo={setDT2} label={dateType==="pu"?"PU Date range...":"DLV Date range..."}/>
-      <select className="si" value={fs} onChange={e=>sfs(e.target.value)} style={{width:120}}><option value="All">All Status</option>{STATUSES.map(s=><option key={s} value={s}>{s}</option>)}</select>
+      <select className="si" value={fs} onChange={e=>sfs(e.target.value)} style={{width:120}}><option value="All">All Status</option>{BOARD_ST.map(s=><option key={s} value={s}>{s}</option>)}</select>
       <select className="si" value={factF} onChange={e=>sfactF(e.target.value)} style={{width:110}}><option value="All">All Fact.</option><option value="YES">Factored</option><option value="NO">Unfactored</option></select>
       <select className="si" value={sortBy} onChange={e=>setSB(e.target.value)} style={{width:130}}><option value="submitted">↓ Newest First</option><option value="pu">Sort by PU Date</option><option value="dlv">Sort by DLV Date</option></select>
       {hasFilters&&<button className="btn btn-s btn-sm" onClick={clearAll}>✕ Clear</button>}
     </div>
     <div style={{display:"flex",gap:6,flexWrap:"wrap",alignItems:"center",margin:"0 0 12px"}}>
-      {[["All","All loads"],...STATUSES.filter(s=>s!=="Cancelled").map(s=>[s,s])].map(([v,lab])=>{const n=v==="All"?myLoads.length:myLoads.filter(l=>l.status===v).length;return <button key={v} className={"btn btn-sm "+(fs===v?"btn-p":"btn-s")} onClick={()=>sfs(v)}>{lab} <span style={{opacity:.7,marginLeft:4}}>{n}</span></button>;})}
+      {[["All","All loads"],...BOARD_ST.filter(s=>s!=="Cancelled").map(s=>[s,s])].map(([v,lab])=>{
+        const ls=v==="All"?myLoads:myLoads.filter(l=>getAutoStatus(l)===v);
+        const trucks=new Set(ls.map(l=>_cName(l.driver)).filter(Boolean)).size;
+        const active=v==="Going to Pickup"||v==="In Transit";
+        return <button key={v} className={"btn btn-sm "+(fs===v?"btn-p":"btn-s")} onClick={()=>sfs(fs===v&&v!=="All"?"All":v)} title={active?trucks+" truck"+(trucks===1?"":"s")+" · "+ls.length+" load"+(ls.length===1?"":"s"):ls.length+" loads"}>{lab} <span style={{opacity:.75,marginLeft:4}}>{active?<>{ls.length} load{ls.length===1?"":"s"} · <b>{trucks} truck{trucks===1?"":"s"}</b></>:ls.length}</span></button>;})}
       <span style={{width:1,height:20,background:"var(--b)",margin:"0 4px"}}/>
-      <button className={"btn btn-sm "+(factF==="NO"?"btn-p":"btn-s")} onClick={()=>sfactF(factF==="NO"?"All":"NO")}>Unfactored <span style={{opacity:.7,marginLeft:4}}>{myLoads.filter(l=>l.factoring==="NO").length}</span></button>
+      <button className={"btn btn-sm "+(factF==="NO"?"btn-p":"btn-s")} onClick={()=>sfactF(factF==="NO"?"All":"NO")}>Unfactored <span style={{opacity:.7,marginLeft:4}}>{myLoads.filter(l=>l.factoring==="NO"&&!carrNoFact(l,ctx.carriers)).length}</span></button>
     </div>
     <div className="con">
       {openL&&<div id="ld-panel"><LoadDetail load={loads.find(l=>String(l.id)===String(openL))} onClose={()=>setOL(null)} onUpdate={(id,d)=>ctx.setLoads(loads.map(l=>l.id===id?{...l,...d}:l))} onFile={saveFile}/></div>}
@@ -1368,7 +1385,8 @@ function LoadBoard({ctx,setTab,Mob}){
         {fl.map(l=>{
           const tm=totMiles(l);const rpm=tm&&l.amount?(l.amount/tm).toFixed(2):null;// RPM includes deadhead
           const rpmOk=rpm&&parseFloat(rpm)>=(l.loadType==="Reefer"?3:2);
-          const podWarn=hasPod(l)&&l.factoring!=="YES";
+          const noF=carrNoFact(l,ctx.carriers);
+          const podWarn=hasPod(l)&&l.factoring!=="YES"&&!noF;
           const ex=String(expL)===String(l.id);
           const city=v=>(v||"").split(",")[0]||"—";
           const as=getAutoStatus(l);const aColor=as==="Delivered"?"bg":as==="In Transit"?"ba":as==="Going to Pickup"?"bb":as==="Cancelled"?"br":"bx";
@@ -1377,7 +1395,7 @@ function LoadBoard({ctx,setTab,Mob}){
           return(<React.Fragment key={l.id}>
           <tr onClick={()=>setExpL(ex?null:l.id)} style={{cursor:"pointer",background:ex?"var(--acc-t)":"",...(l.cancelled?{opacity:.4,textDecoration:"line-through"}:{})}} title="Click to see all details">
             <td style={{color:"var(--mu)",fontSize:11,textAlign:"center"}}>{ex?"▾":"▸"}</td>
-            <td style={{fontFamily:"monospace",fontSize:11.5}}>{l.loadNum||"—"}{isAdmin&&l.excl&&<span className="bdg bx" style={{fontSize:9,marginLeft:6}} title="Not counted in revenue or invoices">Excluded</span>}{isAdmin&&(l.hideFrom||[]).length>0&&<span className="bdg ba" style={{fontSize:9,marginLeft:6}} title={"Hidden from: "+l.hideFrom.join(", ")}>Hidden</span>}{podWarn&&<span className="bdg br" style={{fontSize:9,marginLeft:6}} title="POD uploaded — needs factoring!">POD!</span>}</td>
+            <td style={{fontFamily:"monospace",fontSize:11.5}}>{l.loadNum||"—"}{isAdmin&&l.excl&&(l.excl==="free"?<span className="bdg bg" style={{fontSize:9,marginLeft:6}} title="Free trial load: not counted anywhere, carrier still sees it">Free</span>:<span className="bdg bx" style={{fontSize:9,marginLeft:6}} title="Not counted in revenue or invoices">Excluded</span>)}{isAdmin&&(l.hideFrom||[]).length>0&&<span className="bdg ba" style={{fontSize:9,marginLeft:6}} title={"Hidden from: "+l.hideFrom.join(", ")}>Hidden</span>}{podWarn&&<span className="bdg br" style={{fontSize:9,marginLeft:6}} title="POD uploaded — needs factoring!">POD!</span>}</td>
             <td><div style={{fontWeight:700}}>{l.driver}</div><div style={{fontSize:11,color:"var(--mu)"}}>{l.carrier?.split(" ")[0]}</div></td>
             <td style={{whiteSpace:"nowrap"}}>{city(l.pickup)} → {city(l.delivery)}</td>
             <td style={{fontSize:11.5,whiteSpace:"nowrap"}}>{l.pu||"—"} → {l.dlv||"—"}</td>
@@ -1406,14 +1424,14 @@ function LoadBoard({ctx,setTab,Mob}){
               <D k="Miles (incl. deadhead)">{tm?tm.toLocaleString():"—"}{parseFloat(l.dh)>0&&<span style={{fontSize:11,color:"var(--mu)"}}> ({(parseFloat(l.miles)||0).toLocaleString()} + {parseFloat(l.dh).toLocaleString()} DH)</span>}</D>
               <D k="RPM (incl. deadhead)"><span style={{color:rpm?(rpmOk?"var(--green)":"var(--red)"):"var(--mu)",fontWeight:600}}>{rpm?"$"+rpm:"—"}</span></D>
               <D k="Type"><span className={"bdg "+(l.loadType==="Power Only"?"bp":l.loadType==="Reefer"?"bb":"bx")}>{l.loadType||"Van"}</span></D>
-              <D k="Factoring"><span className={"bdg "+(l.factoring==="YES"?"bg":"br")}>{l.factoring==="YES"?"Factored":"Not factored"}</span></D>
+              <D k="Factoring">{noF&&l.factoring!=="YES"?<span className="bdg bx" title="This carrier is set to Factoring: Off">Carrier doesn't factor</span>:<span className={"bdg "+(l.factoring==="YES"?"bg":"br")}>{l.factoring==="YES"?"Factored":"Not factored"}</span>}</D>
               <D k="POD">{podWarn?<span className="bdg br">POD uploaded — needs factoring</span>:hasPod(l)?<span className="bdg bg">✓ {getPodList(l).length} page{getPodList(l).length===1?"":"s"}</span>:<span style={{color:"var(--mu)"}}>Not uploaded</span>}</D>
               <D k="Dispatcher">{l.dispatcher||"—"}</D>
               <D k="Submitted">{l.ts?new Date(l.ts).toLocaleString("en-US",{month:"short",day:"numeric",year:"numeric",hour:"2-digit",minute:"2-digit"}):l.date||"—"}</D>
               <div style={{gridColumn:"1/-1"}}><D k="Notes">{l.notes||<span style={{color:"var(--mu)"}}>—</span>}</D></div>
             </div>
             {isAdmin&&<div style={{marginTop:12,padding:"10px 12px",border:"1px dashed var(--b)",borderRadius:8,display:"flex",gap:10,flexWrap:"wrap",alignItems:"center",background:"var(--card)"}}>
-              <label style={{display:"flex",alignItems:"center",gap:6,fontSize:12.5,cursor:"pointer",fontWeight:600}}><input type="checkbox" checked={!!l.excl} onChange={e=>upd(l.id,"excl",e.target.checked||undefined)}/>Exclude from revenue & invoices</label>
+              <label style={{display:"flex",alignItems:"center",gap:6,fontSize:12.5,fontWeight:600}}>Counts in revenue:<select value={l.excl==="free"?"free":l.excl?"excl":""} onChange={e=>upd(l.id,"excl",e.target.value==="free"?"free":e.target.value==="excl"?true:undefined)} style={{fontSize:12,padding:"3px 6px"}}><option value="">Yes, normal load</option><option value="excl">No, excluded</option><option value="free">No, free trial (carrier sees it as Free)</option></select></label>
               <span style={{width:1,height:20,background:"var(--b)"}}/>
               <span style={{fontSize:12,color:"var(--mu)",fontWeight:600}}>Show to:</span>
               <span className="bdg bp" title="Admins always see every load">Admin ✓</span>
@@ -2067,7 +2085,10 @@ function CSVImport({ctx,setTab}){
 
 // FACTORING
 function Factoring({ctx}){
-  const{loads,setLoads}=ctx;
+  const{setLoads,carriers}=ctx;
+  // Carriers set to "Factoring: Off" (Carriers page) are left out of this page entirely
+  const offCarr=(carriers||[]).filter(c=>c.noFactoring).map(c=>c.name);
+  const loads=ctx.loads.filter(l=>!carrNoFact(l,carriers));
   const podN=loads.filter(l=>hasPod(l)&&l.factoring!=="YES");
   const needF=loads.filter(l=>l.factoring==="NO"&&l.status==="Delivered");
   const fact=loads.filter(l=>l.factoring==="YES");
@@ -2075,11 +2096,12 @@ function Factoring({ctx}){
     const load=loads.find(l=>l.id===id);
     if(!load)return;
     if(!hasPod(load)){alert("⚠️ Cannot mark as factored — POD not uploaded yet. Please upload the POD first in the load detail.");return;}
-    setLoads(loads.map(l=>l.id===id?{...l,factoring:"YES"}:l));
+    setLoads(ctx.loads.map(l=>l.id===id?{...l,factoring:"YES"}:l));
   };
   return(<>
     <div className="tb"><div><div className="pt">Factoring</div><div className="ps">RTS Financial — {COMPANY.factEmail}</div></div></div>
     <div className="con">
+      {offCarr.length>0&&<div className="al ali" style={{marginBottom:12,fontSize:12}}>Not shown (Factoring: Off): <b>{offCarr.join(", ")}</b>. Change this on the Carriers page.</div>}
       <div className="mg" style={{gridTemplateColumns:"1fr 1fr 1fr"}}>
         <div className="mc"><div className="ml">POD → Needs Factoring</div><div className="mv" style={{color:podN.length?"var(--red)":"var(--green)"}}>{podN.length}</div><div className="msub">Have POD, not sent</div></div>
         <div className="mc"><div className="ml">Factored</div><div className="mv cg">{fact.length}</div><div className="msub">${fact.reduce((s,l)=>s+(l.amount||0),0).toLocaleString()}</div></div>
@@ -2124,7 +2146,7 @@ function AIFact({ctx}){
   const[err,setErr]=useState("");
   const[fields,setFields]=useState({invoiceNum:"",driver:"",linehaul:"",billTo:"",equipType:"Dry Van",notes:"",truckNum:"",trailerNum:"",pickupZip:"",deliveryZip:""});
   const[selLoadId,setSelLoadId]=useState("");
-  const unfactored=loads.filter(l=>l.factoring!=="YES"&&(getAutoStatus(l)==="Delivered"||l.status==="Delivered"));
+  const unfactored=loads.filter(l=>l.factoring!=="YES"&&(getAutoStatus(l)==="Delivered"||l.status==="Delivered")&&!carrNoFact(l,ctx.carriers));
   const selLoad=loads.find(l=>String(l.id)===String(selLoadId));
   React.useEffect(()=>{
     if(!selLoad)return;
@@ -2437,7 +2459,10 @@ function Invoices({ctx}){
   // Delivered loads not yet invoiced
   const delivered=loads.filter(l=>(getAutoStatus(l)==="Delivered"||l.status==="Delivered")&&!l.cancelled&&!l.excl);
   const alreadyInvoiced=new Set((invoices||[]).flatMap(i=>i.loadIds||[]));
-  const available=delivered.filter(l=>!alreadyInvoiced.has(l.id));
+  const availAll=delivered.filter(l=>!alreadyInvoiced.has(l.id));
+  const available=availAll.filter(l=>!carrInactive(l.carrier,carriers));// inactive carriers are not shown here
+  const inactHidden=availAll.length-available.length;
+  const activeCarr=(carriers||[]).filter(c=>!c.inactive);
   const shown=(carrFilter==="ALL"?available:available.filter(l=>l.carrier===carrFilter)).filter(l=>{
     if(!invDateFrom&&!invDateTo)return true;
     const ts=l.ts||l.date||"";if(!ts)return !invDateFrom;
@@ -2722,11 +2747,8 @@ function Invoices({ctx}){
             <div style={{display:"flex",gap:5,flexWrap:"wrap"}}>
               {[
                 {label:"All Loads",carr:"ALL"},
-                {label:"HMK",carr:"HMK LOGISTICS LLC"},
-                {label:"New Future",carr:"NEW FUTURE LOGISTICS LLC"},
-                {label:"Baneen",carr:"BANEEN GROUP LLC"},
-                {label:"Archer Trans",carr:"ARCHER TRANS LLC"},
-                {label:"Baneen + New Future",carr:["NEW FUTURE LOGISTICS LLC","BANEEN GROUP LLC"]},
+                ...activeCarr.filter(c=>available.some(l=>l.carrier===c.name)).map(c=>({label:c.name.split(" ").slice(0,2).join(" "),carr:c.name})),
+                ...(activeCarr.some(c=>c.name==="NEW FUTURE LOGISTICS LLC")&&activeCarr.some(c=>c.name==="BANEEN GROUP LLC")?[{label:"Baneen + New Future",carr:["NEW FUTURE LOGISTICS LLC","BANEEN GROUP LLC"]}]:[]),
               ].map(q=>(
                 <button key={q.label} className="btn btn-s btn-sm" onClick={()=>quickSelect(q.carr)} style={{fontSize:10}}>
                   {q.label} {available.filter(l=>q.carr==="ALL"?true:Array.isArray(q.carr)?q.carr.includes(l.carrier):l.carrier===q.carr).length>0&&
@@ -2741,8 +2763,9 @@ function Invoices({ctx}){
             <div style={{fontSize:9,fontWeight:700,color:"var(--mu)",marginBottom:5,textTransform:"uppercase",letterSpacing:".5px"}}>Filter by Carrier</div>
             <select style={{width:"100%",background:"var(--sf)",border:"1px solid var(--b)",color:"var(--tx)",borderRadius:6,padding:"6px 8px",fontSize:11,fontFamily:"inherit",marginBottom:6}} value={carrFilter} onChange={e=>setCF(e.target.value)}>
               <option value="ALL">All Carriers ({available.length} loads)</option>
-              {carriers.map(c=><option key={c.id} value={c.name}>{c.name.split(" ")[0]} ({available.filter(l=>l.carrier===c.name).length})</option>)}
+              {activeCarr.map(c=><option key={c.id} value={c.name}>{c.name.split(" ")[0]} ({available.filter(l=>l.carrier===c.name).length})</option>)}
             </select>
+            {inactHidden>0&&<div style={{fontSize:10.5,color:"var(--mu)",marginBottom:6}}>{inactHidden} uninvoiced load{inactHidden===1?"":"s"} from inactive carriers hidden. Reactivate the carrier to invoice them.</div>}
             <div style={{fontSize:9,fontWeight:700,color:"var(--mu)",marginBottom:5,textTransform:"uppercase",letterSpacing:".5px"}}>Filter by Submission Date</div>
             <div style={{display:"flex",gap:4,alignItems:"center",marginBottom:6}}>
               <input type="date" value={invDateFrom} onChange={e=>setIDF(e.target.value)} style={{flex:1,fontSize:11,padding:"4px 6px",background:"var(--sf)",border:"1px solid var(--b)",borderRadius:5,color:"var(--tx)"}}/>
@@ -2872,7 +2895,7 @@ function DailyOps({ctx}){
     if(dispName&&type){const idx=updated.findIndex(u=>u.name===dispName);if(idx>=0){if(type==="perm")updated[idx]={...updated[idx],permDrv:[...(updated[idx].permDrv||[]),drvName]};else updated[idx]={...updated[idx],tempDrv:[...(updated[idx].tempDrv||[]),drvName]};}}
     setUsers(updated);
   };
-  const getAssigned=(name)=>{const u=users?.find(u=>(u.permDrv||[]).includes(name)||(u.tempDrv||[]).includes(name));if(!u)return null;return{user:u,isPerm:(u.permDrv||[]).includes(name)};};
+  const getAssigned=(name)=>{const u=users?.find(u=>!u.inactive&&((u.permDrv||[]).includes(name)||(u.tempDrv||[]).includes(name)));if(!u)return null;return{user:u,isPerm:(u.permDrv||[]).includes(name)};};
   const fmtD=s=>{if(!s)return"";const d=new Date(s+"T12:00");return isNaN(d)?s:d.toLocaleDateString("en-US",{month:"short",day:"numeric"});};
   const daysSince=s=>{if(!s)return null;const d=new Date(s+"T12:00");if(isNaN(d))return null;return Math.max(0,Math.floor((now-d)/86400000));};
   const city=s=>(s||"").split(",").slice(0,2).join(",").trim();
@@ -2882,7 +2905,7 @@ function DailyOps({ctx}){
   const rows=active.map(d=>{
     const o=opsObj[d.id]||{};
     const nm=(d.name||"").toLowerCase();
-    const mine=loads.filter(l=>(l.driver||"").toLowerCase()===nm&&!l.cancelled&&!l.excl);
+    const mine=loads.filter(l=>(l.driver||"").toLowerCase()===nm&&!l.cancelled&&(!l.excl||l.excl==="free"));// free trial loads are real trips
     const act=mine.map(l=>({l,s:getAutoStatus(l)})).filter(x=>x.s==="Going to Pickup"||x.s==="In Transit");
     const cur=act.find(x=>x.s==="In Transit")||act.sort((x,y)=>(x.l.pu||"").localeCompare(y.l.pu||""))[0];
     const hasNext=act.some(x=>x!==cur&&x.s==="Going to Pickup");
@@ -2890,16 +2913,19 @@ function DailyOps({ctx}){
     const m=o.status;let g;
     if(m==="Amazon")g="amazon";else if(m==="Off")g="off";else if(m==="Empty / Available")g="empty";else if(m==="Going to Pickup")g="pickup";else if(m==="In Transit")g="loaded";
     else if(!cur)g="empty";else if(cur.s==="Going to Pickup")g="pickup";else g=(cur.l.dlv&&cur.l.dlv<=tmr&&!hasNext)?"soon":"loaded";
-    return{d,o,g,load:cur&&cur.l,hasNext,last,manual:!!m,asgn:getAssigned(d.name)};
+    const asgn=getAssigned(d.name);
+    // No assigned dispatcher: fall back to whoever booked the current load (or the last delivered one)
+    const bk=asgn?null:((cur&&cur.l.dispatcher)?{name:cur.l.dispatcher,cur:true}:(last&&last.dispatcher)?{name:last.dispatcher,cur:false}:null);
+    return{d,o,g,load:cur&&cur.l,hasNext,last,manual:!!m,asgn,bk,who:asgn?asgn.user.name:(bk?bk.name:"")};
   });
   const G=Object.fromEntries(OPS_GROUPS.map(x=>[x.k,x]));
-  const canEdit=r=>isAdmin||(r.asgn&&r.asgn.user.name===sess.name);
+  const canEdit=r=>isAdmin||(r.who&&_cName(r.who)===_cName(sess.name));
   const ql=q.trim().toLowerCase();
   const shown=rows.filter(r=>(grp==="all"||r.g===grp)&&(carr==="all"||r.d.carrier===carr)
-    &&(disp==="all"||(disp==="none"?!r.asgn:(r.asgn&&r.asgn.user.name===disp)))
-    &&(!ql||[r.d.name,r.d.truck,r.d.carrier,r.d.phone,r.asgn&&r.asgn.user.name,r.o.loc,r.o.dest,r.o.lt,r.load&&r.load.pickup,r.load&&r.load.delivery,r.load&&r.load.loadNum,r.last&&r.last.delivery].some(v=>v&&String(v).toLowerCase().includes(ql))));
+    &&(disp==="all"||(disp==="none"?!r.who:(r.who&&_cName(r.who)===_cName(disp))))
+    &&(!ql||[r.d.name,r.d.truck,r.d.carrier,r.d.phone,r.who,r.o.loc,r.o.dest,r.o.lt,r.load&&r.load.pickup,r.load&&r.load.delivery,r.load&&r.load.loadNum,r.last&&r.last.delivery].some(v=>v&&String(v).toLowerCase().includes(ql))));
   const count=k=>rows.filter(r=>r.g===k).length;
-  const staff=users.filter(u=>u.role==="dispatcher"||u.role==="admin");
+  const staff=users.filter(u=>(u.role==="dispatcher"||u.role==="admin")&&!u.inactive);
   const actCarr=carriers.filter(c=>!c.inactive);
   const filtered=q||grp!=="all"||disp!=="all"||carr!=="all";
   const startEdit=r=>{setEdit(r.d.id);setDraft({status:r.o.status||"",loc:r.o.loc||"",dest:r.o.dest||"",lt:r.o.lt||""});};
@@ -2925,7 +2951,7 @@ function DailyOps({ctx}){
         {r.o.lt&&<div style={{color:"var(--sub)",fontStyle:"italic"}}>{"“"+r.o.lt+"”"}</div>}
       </div>
       <div style={{display:"flex",alignItems:"center",gap:6,flexWrap:"wrap",marginTop:"auto"}}>
-        {r.asgn?<span className="bdg bx" title={r.asgn.isPerm?"Permanent dispatcher":"Temporary dispatcher"}>{r.asgn.user.name}{r.asgn.isPerm?"":" (temp)"}</span>:<span style={{fontSize:11,color:"var(--mu)"}}>No dispatcher</span>}
+        {r.asgn?<span className="bdg bx" title={r.asgn.isPerm?"Permanent dispatcher":"Temporary dispatcher"}>{r.asgn.user.name}{r.asgn.isPerm?"":" (temp)"}</span>:r.bk?<span className="bdg bx" title={r.bk.cur?"Booked this load (no dispatcher assigned to the truck)":"Booked the last load (no dispatcher assigned to the truck)"}>{r.bk.name}<span style={{opacity:.6,fontWeight:500}}>{r.bk.cur?" · booked":" · last load"}</span></span>:<span style={{fontSize:11,color:"var(--mu)"}}>No dispatcher</span>}
         {r.manual&&<span style={{fontSize:10.5,color:"var(--mu)"}} title="Status was set by hand; choose Automatic to follow the Load Board again">set by hand</span>}
         <span style={{marginLeft:"auto"}}/>
         {r.d.phone&&<a href={"tel:"+r.d.phone} style={{fontSize:12,color:"var(--blue)",textDecoration:"none"}}>{r.d.phone}</a>}
@@ -3208,6 +3234,10 @@ function Drivers({ctx}){
 // USERS
 function Users({ctx}){
   const{users,setUsers,loads,setLoads,sess,drivers,carriers}=ctx;
+  const[showInactU,setSIU]=useState(false);
+  const inactU=users.filter(u=>u.inactive).length;
+  const toggleUser=u=>{if(!u.inactive&&!window.confirm("Mark "+u.name+" as inactive?\n\nThey can't open Dispatch OS and are hidden from lists and dropdowns. Their username, password, loads and history stay exactly as they are. You can reactivate any time."))return;
+    setUsers(users.map(x=>x.id===u.id?{...x,inactive:!u.inactive||undefined}:x));};
   const[modal,sm]=useState(false);const[editU,seu]=useState(null);const[f,sf]=useState({u:"",pw:"",name:"",email:"",role:"dispatcher",pct:3,permDrv:[],tempDrv:[]});
   const[busy,setBusy]=useState(false);
   // Closers: who can receive leads to close (admin-managed list in the database)
@@ -3336,9 +3366,10 @@ function Users({ctx}){
     <div className="con">
       <div className="al ali" style={{marginBottom:14}}>Dispatchers see only their own loads. Their profit shows at their % rate. Admins see everything. SDRs (external) see only the performance of the trucks you assign them.</div>
       <div className="tw"><table><thead><tr><th>Name</th><th>Username</th><th>Role</th><th>Fee %</th><th>Email</th><th>Login</th><th>Can edit</th><th>Drivers / Trucks</th><th>Loads</th><th>Revenue</th><th></th></tr></thead>
-      <tbody>{users.map(u=>{const s=stats(u.name);return(
-        <tr key={u.id}>
-          <td style={{fontWeight:700}}>{u.name}{closerSet.has(loginEmail(u))&&<span className="bdg bg" style={{marginLeft:6}} title="Can close leads">🤝 closer</span>}</td><td style={{fontFamily:"monospace",fontSize:11,color:"var(--mu)"}}>{u.u}</td>
+      {inactU>0&&<div style={{margin:"0 0 10px"}}><button className="btn btn-s btn-sm" onClick={()=>setSIU(v=>!v)}>{showInactU?"Hide":"Show"} inactive users ({inactU})</button></div>}
+      <tbody>{users.filter(u=>showInactU||!u.inactive).map(u=>{const s=stats(u.name);return(
+        <tr key={u.id} style={u.inactive?{opacity:.55}:undefined}>
+          <td style={{fontWeight:700}}>{u.name}{u.inactive&&<span className="bdg bx" style={{marginLeft:6,fontSize:10}}>Inactive</span>}{closerSet.has(loginEmail(u))&&<span className="bdg bg" style={{marginLeft:6}} title="Can close leads">🤝 closer</span>}</td><td style={{fontFamily:"monospace",fontSize:11,color:"var(--mu)"}}>{u.u}</td>
           <td><span className={"bdg "+(u.role==="admin"?"bp":(u.role==="sdr"||u.role==="carrier")?"ba":"bb")}>{u.role}</span></td>
           <td style={{fontWeight:700,color:"var(--acc)"}}>{(u.role==="sdr"||u.role==="carrier")?<span style={{color:"var(--mu)"}}>—</span>:(u.id===1||u.id===2)?<span style={{color:"var(--green)"}}>0%</span>:(u.pct||3)+"%"}</td>
           <td style={{fontSize:11,color:"var(--mu)"}}>{u.email||"—"}</td>
@@ -3348,7 +3379,7 @@ function Users({ctx}){
           <td style={{fontSize:11}}>{u.role==="admin"?<span style={{color:"var(--green)"}}>Everything</span>:u.role==="carrier"?<span style={{color:"var(--mu)"}}>View only</span>:(()=>{const off=PERM_AREAS.filter(a=>a.roles.includes(u.role)&&u.perms&&u.perms[a.id]===false);const onA=PERM_AREAS.filter(a=>a.roles.includes(u.role)&&!off.includes(a));return off.length?<span><span style={{color:"var(--amb)"}}>View only: {off.map(a=>a.l).join(", ")}</span>{onA.length>0&&<div style={{color:"var(--mu)"}}>Edit: {onA.map(a=>a.l).join(", ")}</div>}</span>:<span style={{color:"var(--green)"}}>All</span>;})()}</td>
           <td style={{fontSize:11}}>{u.role==="carrier"?<span>🏢 {u.carrierName||"no carrier set"}</span>:u.role==="sdr"?((u.sdrTrucks||[]).map(t=>t.driver+" ("+t.fee+"%)").join(", ")||<span style={{color:"var(--mu)"}}>no trucks</span>):((u.permDrv||[]).join(", ")||<span style={{color:"var(--mu)"}}>—</span>)}</td>
           <td><span className="bdg bx">{s.n}</span></td><td style={{color:"var(--green)",fontWeight:600}}>${s.rev.toLocaleString()}</td>
-          <td><div style={{display:"flex",gap:5}}><button className="btn btn-s btn-sm" onClick={()=>open(u)}>Edit</button>{u.id!==sess.id&&<button className="btn btn-d btn-sm" onClick={()=>del(u.id)}>✕</button>}</div></td>
+          <td><div style={{display:"flex",gap:5}}><button className="btn btn-s btn-sm" onClick={()=>open(u)}>Edit</button>{u.id!==sess.id&&<button className="btn btn-s btn-sm" style={{whiteSpace:"nowrap"}} onClick={()=>toggleUser(u)}>{u.inactive?"Reactivate":"Deactivate"}</button>}{u.id!==sess.id&&<button className="btn btn-d btn-sm" onClick={()=>del(u.id)}>✕</button>}</div></td>
         </tr>);})}</tbody></table></div>
       {modal&&<div className="modal-bg" onClick={e=>e.target===e.currentTarget&&sm(false)}>
         <div className="modal" style={{maxWidth:600}}>
@@ -3458,11 +3489,11 @@ function Carriers({ctx}){
       <div style={{display:"grid",gridTemplateColumns:"240px 1fr",gap:14}}>
         <div><div className="tw"><table><thead><tr><th>Carrier</th><th>MC</th><th>EIN</th><th>Drivers</th><th></th></tr></thead>
           <tbody>{carriers.filter(cr=>showInact||!cr.inactive).map(cr=><tr key={cr.id} style={{cursor:"pointer",background:sel===cr.id?"var(--acc-t)":"",opacity:cr.inactive?.5:1}} onClick={()=>{ss(cr.id);st("info")}}>
-            <td style={{fontWeight:700,fontSize:12}}>{cr.name}{cr.inactive&&<span className="bdg bx" style={{marginLeft:6,fontSize:10}}>Inactive</span>}</td>
+            <td style={{fontWeight:700,fontSize:12}}>{cr.name}{cr.inactive&&<span className="bdg bx" style={{marginLeft:6,fontSize:10}}>Inactive</span>}{cr.noFactoring&&<span className="bdg ba" style={{marginLeft:6,fontSize:10}} title="Loads never show as needing factoring">No factoring</span>}</td>
             <td style={{fontFamily:"monospace",fontSize:11,color:"var(--mu)"}}>{cr.mc}</td>
             <td style={{fontFamily:"monospace",fontSize:10,color:cr.ein?"var(--green)":"var(--mu)"}}>{cr.ein||"—"}</td>
             <td style={{fontSize:11,color:"var(--mu)"}}>{(ctx.drivers||[]).filter(d=>d.carrier===cr.name).length}</td>
-            <td onClick={e=>e.stopPropagation()}><div style={{display:"flex",gap:4}}><button className="btn btn-s btn-sm" onClick={e=>{e.stopPropagation();startEdit(cr)}}>✎</button><button className="btn btn-s btn-sm" style={{whiteSpace:"nowrap"}} onClick={e=>{e.stopPropagation();toggleCar(cr)}}>{cr.inactive?"Reactivate":"Deactivate"}</button></div></td>
+            <td onClick={e=>e.stopPropagation()}><div style={{display:"flex",gap:4}}><button className="btn btn-s btn-sm" onClick={e=>{e.stopPropagation();startEdit(cr)}}>✎</button>{ctx.isAdmin&&<button className={"btn btn-sm "+(cr.noFactoring?"btn-s":"btn-p")} style={{whiteSpace:"nowrap"}} title="Do we factor this carrier's loads?" onClick={e=>{e.stopPropagation();setCar(carriers.map(x=>x.id===cr.id?{...x,noFactoring:!cr.noFactoring||undefined}:x));}}>Factoring: {cr.noFactoring?"Off":"On"}</button>}<button className="btn btn-s btn-sm" style={{whiteSpace:"nowrap"}} onClick={e=>{e.stopPropagation();toggleCar(cr)}}>{cr.inactive?"Reactivate":"Deactivate"}</button></div></td>
           </tr>)}</tbody></table></div>
         </div>
         {carr&&<div className="card">
@@ -3509,12 +3540,12 @@ function Carriers({ctx}){
 
 // BLACKLIST
 function Reports({ctx}){
-  const{loads,drivers}=ctx;
+  const{loads,drivers,carriers}=ctx;
   const[drv1,sd1]=useState("");const[drv2,sd2]=useState("");
   const[from,sf]=useState("");const[to,st]=useState("");
   const[incMiles,sim]=useState(false);
   const[prev,sp]=useState(false);
-  const allDrivers=[...new Set(loads.map(l=>l.driver).filter(Boolean))].sort();
+  const allDrivers=[...new Set(loads.map(l=>l.driver).filter(Boolean))].filter(n=>drvNameActive(n,drivers,carriers)).sort();
 
   const filterLoads=(name)=>loads.filter(l=>{
     if(l.driver!==name)return false;
@@ -3910,7 +3941,7 @@ function Salaries({ctx,isOwnerDisp,dispPct}){
 }
 
 function Performance({ctx}){
-  const{loads,users,apiKey}=ctx;
+  const{loads,users,apiKey,drivers,carriers}=ctx;
   const isOwnerDisp=(dispName)=>{const u=users?.find(u=>u.name===dispName);return u&&(u.id===1||u.id===2);};
   const dispPct=(dispName,l)=>isOwnerDisp(dispName)?0:(l.pct??0.5);
   const[period,sp]=useState("month");
@@ -3924,9 +3955,9 @@ function Performance({ctx}){
   const[view,setView]=useState("overview");
   const now=new Date();
 
-  const allDrivers=[...new Set(loads.map(l=>l.driver).filter(Boolean))].sort();
-  const allDisps=[...new Set(loads.map(l=>l.dispatcher).filter(Boolean))].sort();
-  const allCars=[...new Set(loads.map(l=>l.carrier).filter(Boolean))].sort();
+  const allDrivers=[...new Set(loads.map(l=>l.driver).filter(Boolean))].filter(n=>drvNameActive(n,drivers,carriers)).sort();
+  const allDisps=[...new Set(loads.map(l=>l.dispatcher).filter(Boolean))].filter(n=>!(users||[]).some(u=>u.inactive&&_cName(u.name)===_cName(n))).sort();
+  const allCars=[...new Set(loads.map(l=>l.carrier).filter(Boolean))].filter(n=>!carrInactive(n,carriers)).sort();
 
   const filtered=loads.filter(l=>{
     if(l.cancelled||l.excl||l.status==="Cancelled"||l.manualStatus==="Cancelled")return false;// cancelled loads are not revenue (still listed on the Load Board)
@@ -4575,11 +4606,12 @@ function CarrierPortal({onLogout}){
 
   const c=data.carrier||{};const fee=Number(c.feePct)||0;
   const all=(data.loads||[]).map(l=>({...l,amount:Number(l.amount)||0,tm:totMiles(l),st:getAutoStatus(l)})).sort((a,b)=>(loadDt(b)||0)-(loadDt(a)||0));
-  const live=all.filter(l=>!l.cancelled&&!l.excl&&l.st!=="Cancelled");
+  const isFree=l=>l.excl==="free";
+  const live=all.filter(l=>!l.cancelled&&(!l.excl||isFree(l))&&l.st!=="Cancelled");
   const inPeriod=l=>{const d=loadDt(l);if(!d)return period==="all";const k=ym(d);return period==="all"||(period==="year"?k.startsWith(year+"-"):k===month);};
   const pl=live.filter(inPeriod);
   const sum=(a,f)=>a.reduce((s,x)=>s+f(x),0);
-  const rev=sum(pl,l=>l.amount),mi=sum(pl,l=>l.tm),feeAmt=rev*fee/100;
+  const rev=sum(pl,l=>l.amount),mi=sum(pl,l=>l.tm),feeAmt=sum(pl,l=>isFree(l)?0:l.amount)*fee/100;
   const months=[...new Set([ym(now),...live.map(l=>loadDt(l)).filter(Boolean).map(ym)])].sort().reverse();
   const years=[...new Set(months.map(k=>k.slice(0,4)))].sort().reverse();
   const periodLabel=period==="all"?"All Time":period==="year"?year:mLabel(month);
@@ -4600,7 +4632,7 @@ function CarrierPortal({onLogout}){
 
   // ── Overview
   if(tab==="overview"){
-    const byDrv={};pl.forEach(l=>{const k=l.driver||"—";(byDrv[k]=byDrv[k]||{n:0,rev:0,mi:0});byDrv[k].n++;byDrv[k].rev+=l.amount;byDrv[k].mi+=l.tm;});
+    const byDrv={};pl.forEach(l=>{const k=l.driver||"—";(byDrv[k]=byDrv[k]||{n:0,rev:0,mi:0,fb:0});byDrv[k].n++;byDrv[k].rev+=l.amount;byDrv[k].mi+=l.tm;if(!isFree(l))byDrv[k].fb+=l.amount;});
     const truckOf=n=>(data.drivers||[]).find(d=>(d.name||"").toUpperCase()===(n||"").toUpperCase())||{};
     return<div style={{minHeight:"100vh",background:"var(--bg)"}}>{tabs}{header()}
       <div className="con">
@@ -4617,12 +4649,12 @@ function CarrierPortal({onLogout}){
         {Object.keys(byDrv).length===0?<div style={{padding:30,textAlign:"center",color:"var(--mu)"}}>No loads in this period</div>:
         (mob?<div>{Object.entries(byDrv).sort((a,b)=>b[1].rev-a[1].rev).map(([n,v])=><div key={n} className="card" style={{padding:12,marginBottom:10}}>
           <div style={{display:"flex",justifyContent:"space-between",alignItems:"baseline"}}><b style={{fontSize:14}}>{n}{truckOf(n).truck?<span style={{color:"var(--mu)",fontWeight:400,fontSize:11}}> · Truck {truckOf(n).truck}</span>:null}</b><span style={{color:"var(--acc)",fontWeight:800}}>{fmt0(v.rev)}</span></div>
-          {cgrid(<>{kv("Loads",v.n)}{kv("Miles",Math.round(v.mi).toLocaleString())}{kv("RPM",v.mi?"$"+(v.rev/v.mi).toFixed(2):"—")}{kv("Fee",fmt(v.rev*fee/100))}{kv("Net",fmt(v.rev*(1-fee/100)),"var(--green)")}</>)}
+          {cgrid(<>{kv("Loads",v.n)}{kv("Miles",Math.round(v.mi).toLocaleString())}{kv("RPM",v.mi?"$"+(v.rev/v.mi).toFixed(2):"—")}{kv("Fee",fmt(v.fb*fee/100))}{kv("Net",fmt(v.rev-v.fb*fee/100),"var(--green)")}</>)}
         </div>)}</div>:<div className="tw"><table><thead><tr><th>Driver</th><th>Truck</th><th>Loads</th><th>Miles (incl. DH)</th><th>Revenue</th><th>RPM</th><th>Dispatch Fee</th><th>Net</th></tr></thead>
           <tbody>{Object.entries(byDrv).sort((a,b)=>b[1].rev-a[1].rev).map(([n,v])=><tr key={n}>
             <td style={{fontWeight:700}}>{n}</td><td>{truckOf(n).truck||"—"}</td><td><span className="bdg bx">{v.n}</span></td>
             <td>{Math.round(v.mi).toLocaleString()}</td><td style={{color:"var(--acc)"}}>{fmt0(v.rev)}</td>
-            <td>{v.mi?"$"+(v.rev/v.mi).toFixed(2):"—"}</td><td>{fmt(v.rev*fee/100)}</td><td style={{fontWeight:700,color:"var(--green)"}}>{fmt(v.rev*(1-fee/100))}</td></tr>)}
+            <td>{v.mi?"$"+(v.rev/v.mi).toFixed(2):"—"}</td><td>{fmt(v.fb*fee/100)}</td><td style={{fontWeight:700,color:"var(--green)"}}>{fmt(v.rev-v.fb*fee/100)}</td></tr>)}
           <tr><td style={{fontWeight:800}}>Total</td><td></td><td>{pl.length}</td><td>{Math.round(mi).toLocaleString()}</td><td style={{fontWeight:700}}>{fmt0(rev)}</td><td>{mi?"$"+(rev/mi).toFixed(2):"—"}</td><td>{fmt(feeAmt)}</td><td style={{fontWeight:800,color:"var(--green)"}}>{fmt(rev-feeAmt)}</td></tr>
           </tbody></table></div>)}
         <div style={{fontSize:10,color:"var(--mu)",marginTop:10}}>Cancelled loads are not counted. Dispatch fee is an estimate at {fee}% of gross revenue; your invoices show the amounts actually billed.</div>
@@ -4773,20 +4805,20 @@ function CarrierPortal({onLogout}){
         </div>
         {rows.length===0?<div style={{padding:30,textAlign:"center",color:"var(--mu)"}}>No loads found</div>:
         (mob?<div>{rows.map(l=>{const can=l.cancelled||l.st==="Cancelled";return<div key={l.id} className="card" style={{padding:12,marginBottom:10,opacity:can?.55:1}}>
-          <div style={{display:"flex",justifyContent:"space-between",gap:8,alignItems:"center"}}><span style={{fontFamily:"monospace",fontSize:12,fontWeight:700}}>#{l.loadNum}</span>{stBadge(can?"Cancelled":l.st)}</div>
+          <div style={{display:"flex",justifyContent:"space-between",gap:8,alignItems:"center"}}><span style={{fontFamily:"monospace",fontSize:12,fontWeight:700}}>#{l.loadNum}{isFree(l)&&<span className="bdg bg" style={{marginLeft:6,fontSize:10,fontFamily:"inherit"}}>Free</span>}</span>{stBadge(can?"Cancelled":l.st)}</div>
           <div style={{fontWeight:700,fontSize:13,marginTop:6}}>{(l.pickup||"").split(",").slice(0,2).join(",")} → {(l.delivery||"").split(",").slice(0,2).join(",")}</div>
           <div style={{fontSize:11,color:"var(--mu)",marginTop:2}}>{l.dlv||l.pu||"—"} · {l.driver}{l.broker?" · "+l.broker:""}</div>
           {cgrid(<>{kv("Revenue",fmt0(l.amount),"var(--green)")}{kv("Miles",l.tm?l.tm.toLocaleString():"—")}{kv("RPM",l.tm&&l.amount?"$"+(l.amount/l.tm).toFixed(2):"—")}</>)}
-          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginTop:10,gap:8,flexWrap:"wrap"}}>{docs(l)}<span style={{fontSize:11,color:"var(--mu)"}}>Fee {can?"—":fmt(l.amount*fee/100)}</span></div>
+          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginTop:10,gap:8,flexWrap:"wrap"}}>{docs(l)}<span style={{fontSize:11,color:"var(--mu)"}}>Fee {can?"—":(isFree(l)?<span className="bdg bg" style={{fontSize:10}}>Free</span>:fmt(l.amount*fee/100))}</span></div>
         </div>;})}</div>:<div className="tw"><table><thead><tr><th>Delivery</th><th>Load #</th><th>Driver</th><th>Route</th><th>Broker</th><th>Miles (incl. DH)</th><th>Revenue</th><th>RPM</th><th>Fee</th><th>Status</th><th>Documents</th></tr></thead>
           <tbody>{rows.map(l=>{const can=l.cancelled||l.st==="Cancelled";return<tr key={l.id} style={can?{opacity:.5}:null}>
-            <td style={{fontSize:11}}>{l.dlv||l.pu||"—"}</td><td style={{fontFamily:"monospace",fontSize:11}}>{l.loadNum}</td><td style={{fontWeight:600}}>{l.driver}</td>
+            <td style={{fontSize:11}}>{l.dlv||l.pu||"—"}</td><td style={{fontFamily:"monospace",fontSize:11}}>{l.loadNum}{isFree(l)&&<span className="bdg bg" style={{marginLeft:6,fontSize:10,fontFamily:"inherit"}}>Free</span>}</td><td style={{fontWeight:600}}>{l.driver}</td>
             <td style={{fontSize:11}}>{(l.pickup||"").split(",").slice(0,2).join(",")} → {(l.delivery||"").split(",").slice(0,2).join(",")}</td>
             <td style={{fontSize:11}}>{l.broker||"—"}</td>
             <td style={{fontSize:11}}>{l.tm?l.tm.toLocaleString():"—"}{parseFloat(l.dh)>0&&<div style={{fontSize:9,opacity:.75}}>{(parseFloat(l.miles)||0).toLocaleString()} + {parseFloat(l.dh).toLocaleString()} DH</div>}</td>
             <td style={{color:"var(--green)",fontWeight:700,textDecoration:can?"line-through":"none"}}>{fmt0(l.amount)}</td>
             <td style={{fontSize:11}}>{l.tm&&l.amount?"$"+(l.amount/l.tm).toFixed(2):"—"}</td>
-            <td style={{fontSize:11}}>{can?"—":fmt(l.amount*fee/100)}</td>
+            <td style={{fontSize:11}}>{can?"—":(isFree(l)?<span className="bdg bg" style={{fontSize:10}}>Free</span>:fmt(l.amount*fee/100))}</td>
             <td>{stBadge(can?"Cancelled":l.st)}</td><td>{docs(l)}</td></tr>;})}</tbody></table></div>)}
       </div></div>;
   }
