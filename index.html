@@ -767,7 +767,11 @@ const _cName=v=>((v||"")+"").trim().toUpperCase();
 const carrRec=(name,carriers)=>(carriers||[]).find(c=>_cName(c.name)===_cName(name))||null;
 const carrInactive=(name,carriers)=>!!(carrRec(name,carriers)||{}).inactive;
 const carrNoFact=(l,carriers)=>!!(carrRec(l&&l.carrier,carriers)||{}).noFactoring;// carrier set to "Factoring: Off"
-const drvNameActive=(name,drivers,carriers)=>{const d=(drivers||[]).find(x=>_cName(x.name)===_cName(name));return !(d&&(d.inactive||carrInactive(d.carrier,carriers)));};
+const drvNameActive=(name,drivers,carriers,loads)=>{const d=(drivers||[]).find(x=>_cName(x.name)===_cName(name));
+  if(d)return !(d.inactive||carrInactive(d.carrier,carriers));
+  // not on the Drivers page: go by the carrier of their latest load
+  let best=null;(loads||[]).forEach(l=>{if(_cName(l.driver)===_cName(name)&&(!best||(l.pu||"")>(best.pu||"")))best=l;});
+  return !(best&&carrInactive(best.carrier,carriers));};
 const hiddenFrom=(l,role)=>Array.isArray(l&&l.hideFrom)&&l.hideFrom.includes(role);
 // Edit permissions per user (Team & Users). Missing = can edit (how it worked before).
 const PERM_AREAS=[{id:"loads",l:"Loads",roles:["dispatcher"]},{id:"drivers",l:"Drivers",roles:["dispatcher"]},{id:"carriers",l:"Carriers & Blacklist",roles:["dispatcher"]},{id:"ops",l:"Daily Ops",roles:["dispatcher"]},{id:"leads",l:"Leads",roles:["dispatcher","sdr"]}];
@@ -1320,6 +1324,7 @@ function DateRangePicker({from,to,onFrom,onTo,label}){
 }
 function LoadBoard({ctx,setTab,Mob}){
   const{loads,setLoads,isAdmin,sess}=ctx;
+  const canL=isAdmin||(ctx.can?ctx.can("loads"):false);// dispatchers with "Loads: Can edit"
   // Admins see all loads; dispatchers only see loads where dispatcher===their name
   const myLoads=loads;
   const[q,sq]=useState("");const[fs,sfs]=useState("All");const[drvF,sdrF]=useState("");const[factF,sfactF]=useState("All");const[editL,setEL]=useState(null);const[openL,setOL]=useState(null);const[expL,setExpL]=useState(null);
@@ -1400,7 +1405,7 @@ function LoadBoard({ctx,setTab,Mob}){
             <td style={{whiteSpace:"nowrap"}}>{city(l.pickup)} → {city(l.delivery)}</td>
             <td style={{fontSize:11.5,whiteSpace:"nowrap"}}>{l.pu||"—"} → {l.dlv||"—"}</td>
             <td><div style={{color:"var(--green)",fontWeight:700}}>${l.amount?.toLocaleString()}</div>{rpm&&<div style={{fontSize:10.5,color:rpmOk?"var(--green)":"var(--red)"}}>${rpm}/mi</div>}</td>
-            <td onClick={isAdmin?stop:undefined}>{isAdmin
+            <td onClick={canL?stop:undefined}>{canL
               ?<div>
                 <span className={"bdg "+aColor} style={{display:"block",marginBottom:2,fontSize:9}}>{as}</span>
                 <select style={{background:"var(--sf)",border:"1px solid var(--b)",color:"var(--tx)",fontSize:10,padding:"1px 4px",borderRadius:3,fontFamily:"inherit",width:"100%"}} value={l.manualStatus||""} onChange={e=>upd(l.id,"manualStatus",e.target.value||undefined)}>
@@ -1413,7 +1418,7 @@ function LoadBoard({ctx,setTab,Mob}){
             {isAdmin&&<td style={{fontSize:11,color:"var(--blue)"}}>{l.dispatcher}</td>}
             <td onClick={stop}><button className="btn btn-s btn-sm" onClick={()=>openLoad(l.id)}>Open</button></td>
           </tr>
-          {ex&&<tr><td colSpan={isAdmin?9:8} style={{background:"var(--sf)",padding:"14px 18px",borderBottom:"2px solid var(--b)"}}>
+          {ex&&<tr><td colSpan={isAdmin?9:8} style={{background:"var(--sf)",padding:"14px 18px",borderBottom:"2px solid var(--b)",whiteSpace:"normal",maxWidth:"none",overflow:"visible"}}>
             <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(170px,1fr))",gap:"12px 18px"}}>
               <D k="Carrier">{l.carrier||"—"}</D>
               <D k="Driver">{l.driver||"—"}</D>
@@ -1439,14 +1444,14 @@ function LoadBoard({ctx,setTab,Mob}){
             </div>}
             <div style={{display:"flex",gap:6,marginTop:12}}>
               <button className="btn btn-p btn-sm" onClick={()=>openLoad(l.id)}>Open load (documents, notes)</button>
-              {isAdmin&&<><button className="btn btn-s btn-sm" onClick={()=>setEL(l)}>✎ Edit</button><button className="btn btn-d btn-sm" onClick={()=>del(l.id)}>✕ Delete</button></>}
+              {canL&&<><button className="btn btn-s btn-sm" onClick={()=>setEL(l)}>✎ Edit</button><button className="btn btn-d btn-sm" onClick={()=>del(l.id)}>✕ Delete</button></>}
             </div>
           </td></tr>}
           </React.Fragment>);
         })}
       </tbody></table></div>
     </div>
-    {editL&&<ExModal load={editL} isAdmin={ctx.isAdmin} onClose={()=>setEL(null)} onSave={d=>{ctx.setLoads(loads.map(l=>l.id===editL.id?{...l,...d}:l));setEL(null)}}/>}
+    {editL&&<ExModal load={editL} isAdmin={canL} feeEdit={ctx.isAdmin} onClose={()=>setEL(null)} onSave={d=>{ctx.setLoads(loads.map(l=>l.id===editL.id?{...l,...d}:l));setEL(null)}}/>}
   </>);
 }
 
@@ -1615,7 +1620,7 @@ function LoadDetail({load,onClose,onUpdate,onFile}){
   );
 }
 
-function ExModal({load,onClose,onSave,isAdmin}){
+function ExModal({load,onClose,onSave,isAdmin,feeEdit=isAdmin}){
   const[f,sf]=useState({
     loadNum:load.loadNum||"",carrier:load.carrier||"",driver:load.driver||"",
     pickup:load.pickup||"",delivery:load.delivery||"",
@@ -1643,7 +1648,7 @@ function ExModal({load,onClose,onSave,isAdmin}){
               <div className="fl"><label>Carrier</label><input value={f.carrier} onChange={e=>u("carrier",e.target.value)}/></div>
               <div className="fl"><label>Driver</label><input value={f.driver} onChange={e=>u("driver",e.target.value)}/></div>
               <div className="fl"><label>Dispatcher</label><input value={f.dispatcher} onChange={e=>u("dispatcher",e.target.value)}/></div>
-              <div className="fl"><label>Disp. Fee %</label><input type="number" value={f.pct} onChange={e=>u("pct",parseFloat(e.target.value)||3)}/></div>
+              {feeEdit&&<div className="fl"><label>Disp. Fee %</label><input type="number" value={f.pct} onChange={e=>u("pct",parseFloat(e.target.value)||3)}/></div>}
             </div>
             <Section title="Route & Dates"/>
             <div className="fg">
@@ -3247,7 +3252,7 @@ function Users({ctx}){
   const[access,setAccess]=useState({});
   const loadAccess=()=>fetch(SB+"/rest/v1/app_access?select=*",{headers:SBH}).then(r=>r.json()).then(d=>{if(Array.isArray(d))setAccess(Object.fromEntries(d.map(r=>[r.email,r])));}).catch(()=>{});
   React.useEffect(()=>{loadAccess();loadClosers();},[]);
-  const allDrvs=[...new Set(drivers.map(d=>d.name))];
+  const allDrvs=[...new Set(drivers.filter(d=>!drvInactive(d,carriers)).map(d=>d.name))];// inactive drivers / carriers not offered
   const open=(u)=>{sf(u?{...u,pw:"",_closer:closerSet.has(loginEmail(u))}:{u:"",pw:genPassword(),name:"",email:"",role:"dispatcher",pct:3,permDrv:[],tempDrv:[]});seu(u||null);sm(true)};
   const accessRow=u=>({email:loginEmail(u),role:u.role,name:u.name,sdr_trucks:u.role==="sdr"?(u.sdrTrucks||[]):[],carrier_name:u.role==="carrier"?(u.carrierName||null):null});
   // Create the Supabase login + grant access. Password is never stored in the app.
@@ -3545,7 +3550,7 @@ function Reports({ctx}){
   const[from,sf]=useState("");const[to,st]=useState("");
   const[incMiles,sim]=useState(false);
   const[prev,sp]=useState(false);
-  const allDrivers=[...new Set(loads.map(l=>l.driver).filter(Boolean))].filter(n=>drvNameActive(n,drivers,carriers)).sort();
+  const allDrivers=[...new Set(loads.map(l=>l.driver).filter(Boolean))].filter(n=>drvNameActive(n,drivers,carriers,loads)).sort();
 
   const filterLoads=(name)=>loads.filter(l=>{
     if(l.driver!==name)return false;
@@ -3955,7 +3960,7 @@ function Performance({ctx}){
   const[view,setView]=useState("overview");
   const now=new Date();
 
-  const allDrivers=[...new Set(loads.map(l=>l.driver).filter(Boolean))].filter(n=>drvNameActive(n,drivers,carriers)).sort();
+  const allDrivers=[...new Set(loads.map(l=>l.driver).filter(Boolean))].filter(n=>drvNameActive(n,drivers,carriers,loads)).sort();
   const allDisps=[...new Set(loads.map(l=>l.dispatcher).filter(Boolean))].filter(n=>!(users||[]).some(u=>u.inactive&&_cName(u.name)===_cName(n))).sort();
   const allCars=[...new Set(loads.map(l=>l.carrier).filter(Boolean))].filter(n=>!carrInactive(n,carriers)).sort();
 
