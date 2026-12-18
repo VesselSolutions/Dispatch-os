@@ -774,7 +774,9 @@ const drvNameActive=(name,drivers,carriers,loads)=>{const d=(drivers||[]).find(x
   return !(best&&carrInactive(best.carrier,carriers));};
 const hiddenFrom=(l,role)=>Array.isArray(l&&l.hideFrom)&&l.hideFrom.includes(role);
 // Edit permissions per user (Team & Users). Missing = can edit (how it worked before).
-const PERM_AREAS=[{id:"loads",l:"Loads",roles:["dispatcher"]},{id:"drivers",l:"Drivers",roles:["dispatcher"]},{id:"carriers",l:"Carriers & Blacklist",roles:["dispatcher"]},{id:"ops",l:"Daily Ops",roles:["dispatcher"]},{id:"leads",l:"Leads",roles:["dispatcher","sdr"]}];
+const PERM_AREAS=[{id:"loads",l:"Loads",roles:["dispatcher"]},{id:"drivers",l:"Drivers",roles:["dispatcher"]},{id:"carriers",l:"Carriers & Blacklist",roles:["dispatcher"]},{id:"ops",l:"Daily Ops",roles:["dispatcher"]},{id:"leads",l:"Leads",roles:["dispatcher","sdr"]},{id:"fact",l:"Factoring",roles:["dispatcher"],access:true,def:false}];
+// access:true = the area is shown or hidden (Yes / No access). def:false = off unless the admin turns it on.
+const permOn=(perms,a)=>{const v=perms&&perms[a.id];return v===undefined||v===null?a.def!==false:v!==false;};
 
 const ICONS={
   dash:'<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
@@ -1009,7 +1011,7 @@ function MainApp({sess,setSess,logout}){
   const isAdmin=sess.role==="admin";// role comes from the server (app_access), not from the editable users list
   const meU=users.find(u=>u.id===sess.id)||{};
   React.useEffect(()=>{if(meU.inactive){alert("Your account was set to inactive. Contact Vessel Solutions.");logout();}},[meU.inactive]);
-  const can=a=>isAdmin||!(meU.perms&&meU.perms[a]===false);
+  const can=a=>{if(isAdmin)return true;const ar=PERM_AREAS.find(x=>x.id===a);return ar?permOn(meU.perms,ar):!(meU.perms&&meU.perms[a]===false);};
   const guard=(a,label,fn)=>can(a)?fn:(()=>{alert("View only: you don't have permission to change "+label+". Ask an admin if you need to.");});
   // Loads an admin hid from dispatchers are not shown to them; saving keeps those loads untouched.
   const visLoads=isAdmin?loads:loads.filter(l=>!hiddenFrom(l,"dispatcher"));
@@ -1029,7 +1031,7 @@ function MainApp({sess,setSess,logout}){
   const ctx={sess:{...sess,pct:sessPct},isAdmin,can,users,setUsers,loads:visLoads,setLoads:guard("loads","loads",setLoadsVis),myLoads,carriers,setCar:guard("carriers","carriers / the blacklist",setCar),drivers,setDrv:guard("drivers","drivers",setDrv),invoices,setInv,chats,setChats,ops,setOps:guard("ops","the Daily Ops Plan",setOps),unfact,podAlert,apiKey};
   const nav=[
     {s:"Operations"},{id:"dash",l:"Dashboard",i:"📊"},{id:"loads",l:"Load Board",i:"🚛"},...(can("loads")?[{id:"add",l:"Add Load",i:"➕"},{id:"import",l:"Import CSV",i:"📂"}]:[]),
-    ...(isAdmin?[{s:"Finance"},{id:"fact",l:"Factoring",i:"💰",badge:podAlert},{id:"aifact",l:"AI Factoring",i:"🤖"},{id:"inv",l:"Invoices",i:"🧾"}]:[]),
+    ...(isAdmin?[{s:"Finance"},{id:"fact",l:"Factoring",i:"💰",badge:podAlert},{id:"aifact",l:"AI Factoring",i:"🤖"},{id:"inv",l:"Invoices",i:"🧾"}]:can("fact")?[{s:"Finance"},{id:"fact",l:"Factoring",i:"💰",badge:podAlert},{id:"aifact",l:"AI Factoring",i:"🤖"}]:[]),
     {s:"Dispatch"},{id:"ops",l:"Daily Ops Plan",i:"📋"},{id:"drv",l:"Drivers",i:"👤"},
     {s:"Sales"},{id:"leads",l:"Leads",i:"🎯",badge:leadAlert},{id:"board",l:"SDR Leaderboard",i:"🏆"},...(isAdmin?[{id:"sdrperf",l:"SDR Performance",i:"📈"}]:[]),
     ...(isAdmin?[{s:"Admin"},{id:"usr",l:"Team & Users",i:"👥"},{id:"carr",l:"Carriers",i:"🏢"},{id:"bl",l:"Blacklist",i:"🚫"},{id:"calc",l:"Rate Calculator",i:"🧮"},{id:"perf",l:"Performance",i:"📈"},{id:"reports",l:"Reports",i:"📋"}]:[{s:"Tools"},{id:"carr",l:"Carriers",i:"🏢"},{id:"bl",l:"Blacklist",i:"🚫"},{id:"calc",l:"Rate Calculator",i:"🧮"}]),
@@ -1071,7 +1073,7 @@ function MainApp({sess,setSess,logout}){
               <div style={{display:"flex",alignItems:"center",gap:6,marginTop:2,flexWrap:"wrap"}}>
                 <span className={"sb-role "+(isAdmin?"r-admin":"r-disp")}>{sess.role}</span>
                 {!isAdmin&&<span style={{fontSize:11,color:"var(--mu)"}}>Fee <b style={{color:"var(--tx)"}}>{(sess.pct??3)}%</b></span>}
-                {!isAdmin&&PERM_AREAS.some(a=>!can(a.id))&&<span style={{fontSize:10.5,color:"var(--amb)"}} title={"View only: "+PERM_AREAS.filter(a=>!can(a.id)).map(a=>a.l).join(", ")}>● limited</span>}
+                {!isAdmin&&PERM_AREAS.some(a=>!a.access&&!can(a.id))&&<span style={{fontSize:10.5,color:"var(--amb)"}} title={"View only: "+PERM_AREAS.filter(a=>!a.access&&!can(a.id)).map(a=>a.l).join(", ")}>● limited</span>}
                 <span id="sync-dot" style={{fontSize:10.5,color:"var(--green)"}}>● synced</span>
               </div>
             </div>
@@ -1090,8 +1092,8 @@ function MainApp({sess,setSess,logout}){
         {tab==="loads" &&<LoadBoard ctx={ctx} setTab={setTab} Mob={MobBtn}/>}
         {tab==="add"   &&<AddLoad ctx={ctx} setTab={setTab} Mob={MobBtn}/>}
         {tab==="import"&&<CSVImport ctx={ctx} setTab={setTab}/>}
-        {tab==="fact"  &&<Factoring ctx={ctx}/>}
-        {tab==="aifact"&&<AIFact ctx={ctx}/>}
+        {tab==="fact"  &&(isAdmin||can("fact"))&&<Factoring ctx={isAdmin?ctx:{...ctx,setLoads:setLoadsVis}}/>}
+        {tab==="aifact"&&(isAdmin||can("fact"))&&<AIFact ctx={isAdmin?ctx:{...ctx,setLoads:setLoadsVis}}/>}
         {tab==="inv"   &&<Invoices ctx={ctx}/>}
         {tab==="ops"   &&<DailyOps ctx={ctx}/>}
         {tab==="drv"   &&<Drivers ctx={ctx}/>}
@@ -3381,7 +3383,9 @@ function Users({ctx}){
           <td>{(()=>{const a=access[loginEmail(u)];
             if(!a)return<button className="btn btn-p btn-sm" disabled={busy} onClick={()=>activate(u)}>🔐 Create login</button>;
             return<div style={{display:"flex",gap:5,alignItems:"center"}}><span className={"bdg "+(a.role===u.role?"bg":"ba")} title={a.role!==u.role?"Server role differs — click Edit → Save to sync":""}>✓ {a.role}</span>{u.id!==sess.id&&<button className="btn btn-s btn-sm" onClick={()=>revoke(u)} title="Revoke login">⛔</button>}</div>;})()}</td>
-          <td style={{fontSize:11}}>{u.role==="admin"?<span style={{color:"var(--green)"}}>Everything</span>:u.role==="carrier"?<span style={{color:"var(--mu)"}}>View only</span>:(()=>{const off=PERM_AREAS.filter(a=>a.roles.includes(u.role)&&u.perms&&u.perms[a.id]===false);const onA=PERM_AREAS.filter(a=>a.roles.includes(u.role)&&!off.includes(a));return off.length?<span><span style={{color:"var(--amb)"}}>View only: {off.map(a=>a.l).join(", ")}</span>{onA.length>0&&<div style={{color:"var(--mu)"}}>Edit: {onA.map(a=>a.l).join(", ")}</div>}</span>:<span style={{color:"var(--green)"}}>All</span>;})()}</td>
+          <td style={{fontSize:11}}>{u.role==="admin"?<span style={{color:"var(--green)"}}>Everything</span>:u.role==="carrier"?<span style={{color:"var(--mu)"}}>View only</span>:(()=>{const ed=PERM_AREAS.filter(a=>a.roles.includes(u.role)&&!a.access);const acc=PERM_AREAS.filter(a=>a.roles.includes(u.role)&&a.access);const off=ed.filter(a=>!permOn(u.perms,a));const onA=ed.filter(a=>!off.includes(a));
+            const accL=acc.map(a=><div key={a.id} style={{color:permOn(u.perms,a)?"var(--green)":"var(--mu)"}}>{a.l}: {permOn(u.perms,a)?"Yes":"No access"}</div>);
+            return<span>{off.length?<><span style={{color:"var(--amb)"}}>View only: {off.map(a=>a.l).join(", ")}</span>{onA.length>0&&<div style={{color:"var(--mu)"}}>Edit: {onA.map(a=>a.l).join(", ")}</div>}</>:<span style={{color:"var(--green)"}}>All</span>}{accL}</span>;})()}</td>
           <td style={{fontSize:11}}>{u.role==="carrier"?<span>🏢 {u.carrierName||"no carrier set"}</span>:u.role==="sdr"?((u.sdrTrucks||[]).map(t=>t.driver+" ("+t.fee+"%)").join(", ")||<span style={{color:"var(--mu)"}}>no trucks</span>):((u.permDrv||[]).join(", ")||<span style={{color:"var(--mu)"}}>—</span>)}</td>
           <td><span className="bdg bx">{s.n}</span></td><td style={{color:"var(--green)",fontWeight:600}}>${s.rev.toLocaleString()}</td>
           <td><div style={{display:"flex",gap:5}}><button className="btn btn-s btn-sm" onClick={()=>open(u)}>Edit</button>{u.id!==sess.id&&<button className="btn btn-s btn-sm" style={{whiteSpace:"nowrap"}} onClick={()=>toggleUser(u)}>{u.inactive?"Reactivate":"Deactivate"}</button>}{u.id!==sess.id&&<button className="btn btn-d btn-sm" onClick={()=>del(u.id)}>✕</button>}</div></td>
@@ -3408,8 +3412,11 @@ function Users({ctx}){
               <div style={{fontSize:10,fontWeight:700,color:"var(--mu)",letterSpacing:".5px",textTransform:"uppercase",marginBottom:8}}>Permissions — what this person can change</div>
               {f.role==="admin"?<div className="al ali" style={{fontSize:11}}>Admins can see and change everything.</div>
               :isCarrierForm?<div className="al ali" style={{fontSize:11}}>Carrier logins are always view only.</div>
-              :<><div style={{display:"flex",flexWrap:"wrap",gap:6}}>{PERM_AREAS.filter(a=>a.roles.includes(f.role)).map(a=>{const on=!(f.perms&&f.perms[a.id]===false);return<button type="button" key={a.id} className={"btn btn-sm "+(on?"btn-p":"btn-s")} onClick={()=>sf(x=>({...x,perms:{...(x.perms||{}),[a.id]:!on}}))}>{a.l}: <b style={{marginLeft:4}}>{on?"Can edit":"View only"}</b></button>;})}</div>
-                <div style={{fontSize:11,color:"var(--mu)",marginTop:6}}>Click to switch. View only = they can see it but not add, change or delete.</div></>}
+              :<><div style={{display:"grid",gridTemplateColumns:"minmax(150px,auto) auto",gap:"6px 14px",alignItems:"center",justifyContent:"start"}}>{PERM_AREAS.filter(a=>a.roles.includes(f.role)).map(a=>{const on=permOn(f.perms,a);const setP=v=>sf(x=>({...x,perms:{...(x.perms||{}),[a.id]:v}}));return<React.Fragment key={a.id}>
+                  <span style={{fontSize:12.5,fontWeight:600}}>{a.l}</span>
+                  <div style={{display:"flex",gap:4}}><button type="button" className={"btn btn-sm "+(on?"btn-p":"btn-s")} onClick={()=>setP(true)}>{on?"✓ ":""}{a.access?"Yes":"Can edit"}</button><button type="button" className={"btn btn-sm "+(!on?"btn-p":"btn-s")} style={!on?{background:"var(--amb)",borderColor:"var(--amb)"}:undefined} onClick={()=>setP(false)}>{!on?"✓ ":""}{a.access?"No access":"View only"}</button></div>
+                </React.Fragment>;})}</div>
+                <div style={{fontSize:11,color:"var(--mu)",marginTop:6}}>View only = they can see it but not add, change or delete. Factoring: Yes = they get the Factoring and AI Factoring pages. Click Save to apply; they need to reopen Dispatch OS.</div></>}
             </div>
             {isCarrierForm&&<div style={{marginBottom:14}}>
               <div className="fl"><label>Carrier company * (this login sees only this carrier's loads)</label>
