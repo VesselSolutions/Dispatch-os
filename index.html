@@ -765,6 +765,7 @@ const sdrEligible=l=>!l.cancelled&&!l.excl&&l.status!=="Cancelled"&&getAutoStatu
 // Admin-only per-load controls. l.excl: not counted in revenue, pay, commission or invoices. l.hideFrom: roles that can't see the load.
 const _cName=v=>((v||"")+"").trim().toUpperCase();
 const carrRec=(name,carriers)=>(carriers||[]).find(c=>_cName(c.name)===_cName(name))||null;
+const isOther=l=>_cName(l&&l.driver)==="OTHER";// driver not known yet
 const carrInactive=(name,carriers)=>!!(carrRec(name,carriers)||{}).inactive;
 const carrNoFact=(l,carriers)=>!!(carrRec(l&&l.carrier,carriers)||{}).noFactoring;// carrier set to "Factoring: Off"
 const drvNameActive=(name,drivers,carriers,loads)=>{const d=(drivers||[]).find(x=>_cName(x.name)===_cName(name));
@@ -1115,10 +1116,18 @@ function MainApp({sess,setSess,logout}){
 }
 
 // DASH
+// % the carrier pays Vessel: the fee saved on the carrier (Carriers > Edit), or 3% when none is set.
+// A carrier can have an earlier fee: feeWas % applies to loads picked up on or before the day feeUntil (YYYY-MM-DD); no pickup date = the day it was booked.
+const carrPct=(c,l)=>{const was=parseFloat(c&&c.feeWas),day=String((l&&(l.pu||l.ts||l.date))||"").slice(0,10);
+  if(!isNaN(was)&&c.feeUntil&&day&&day<=c.feeUntil)return was;
+  const v=parseFloat(c&&c.feePct);return isNaN(v)?3:v;};
+const coPct=(l,carriers)=>carrPct((carriers||[]).find(c=>_cName(c.name)===_cName(l.carrier)),l);
+const pctList=a=>[...new Set(a)].sort((x,y)=>x-y).map(p=>p+"%").join(" / ");
 function Dash({ctx,setTab,Mob}){
   const{myLoads:loads,carriers,sess,unfact,podAlert,users,isAdmin}=ctx;
   const[period,sp]=useState("month"); // day|week|month|all
-  const[drill,setDrill]=useState(null); // {label, loads, color}
+  const[drill,setDrill]=useState(null); // {label, loads, color, rate}
+  const[editL,setEditL]=useState(null);// admin: load opened from a list
 
   const now=new Date();
   // Filter by SUBMISSION date (l.ts = when load was entered into system, always prefer over l.date)
@@ -1141,7 +1150,6 @@ function Dash({ctx,setTab,Mob}){
     return true;
   });
 
-  const COMPANY_PCT=3;
   const rev=filtered.reduce((s,l)=>s+(l.amount||0),0);
   const myPct=sess.pct??3;
   // For each load, find the dispatcher's actual pct — owners (ids 1,2) always 0
@@ -1151,9 +1159,14 @@ function Dash({ctx,setTab,Mob}){
     return l.pct??dispUser?.pct??0.5;
   };
   const dispPay=filtered.reduce((s,l)=>s+(l.amount||0)*getLoadDispPct(l)/100,0);
-  const companyProfit=Math.max(0,rev*COMPANY_PCT/100-dispPay);
-  const profit=rev*((sess.pct??3))/100;
-  const inT=filtered.filter(l=>getAutoStatus(l)==="In Transit"||getAutoStatus(l)==="Going to Pickup").length;
+  const companyFee=filtered.reduce((s,l)=>s+(l.amount||0)*coPct(l,carriers)/100,0);
+  const companyProfit=companyFee-dispPay;
+  const profit=dispPay;
+  // Lists always show the current version of each load, so an edit shows right away. A rate list drops loads whose rate changed.
+  const dl=!drill?[]:drill.rate!==undefined?filtered.filter(l=>String(getLoadDispPct(l))===drill.rate):drill.loads.map(d=>loads.find(l=>l.id===d.id)).filter(Boolean);
+  const dlPay=dl.reduce((s,l)=>s+(l.amount||0)*getLoadDispPct(l)/100,0),dlFee=dl.reduce((s,l)=>s+(l.amount||0)*coPct(l,carriers)/100,0);
+  const inT=filtered.filter(l=>getAutoStatus(l)==="In Transit").length;
+  const toPu=filtered.filter(l=>getAutoStatus(l)==="Going to Pickup").length;
   const dlv=filtered.filter(l=>getAutoStatus(l)==="Delivered").length;
   const fmt=(d)=>`${d.getMonth()+1}/${d.getDate()}`;
   const periodLabel={
@@ -1178,35 +1191,40 @@ function Dash({ctx,setTab,Mob}){
       {unfact>0&&<div className="al ald" style={{marginBottom:14}}>⚠️ {unfact} delivered load{unfact>1?"s":""} not yet factored.</div>}
       {podAlert>0&&<div className="al alw" style={{marginBottom:14}}>📄 {podAlert} load{podAlert>1?"s":""} have POD uploaded but not marked factored.</div>}
       <div style={{fontSize:11,color:"var(--mu)",fontWeight:600,textTransform:"uppercase",letterSpacing:".5px",marginBottom:12}}>{periodLabel} — {filtered.length} loads <span style={{fontSize:9,opacity:.6,fontWeight:400,textTransform:"none"}}>(by submission date)</span></div>
-      <div className="mg" style={{gridTemplateColumns:"repeat(4,1fr)",marginBottom:20}}>
+      <div className="mg" style={{gridTemplateColumns:isAdmin?"repeat(4,1fr)":"repeat(5,1fr)",marginBottom:20}}>
         <div className="mc" style={{cursor:"pointer"}} onClick={()=>setDrill({label:"Revenue Loads",loads:filtered,color:"var(--acc)"})}><div className="ml">Revenue</div><div className="mv cacc">${rev.toLocaleString()}</div></div>
-        <div className="mc" style={{cursor:"pointer"}} onClick={()=>setDrill({label:"Profit Loads",loads:filtered,color:"var(--green)",extra:`${(sess.pct??3)}% dispatch fee`})}><div className="ml">Profit ({(sess.pct??3)}%)</div><div className="mv cg">${profit.toFixed(0)}</div></div>
-        <div className="mc" style={{cursor:"pointer"}} onClick={()=>setDrill({label:"In Transit Loads",loads:filtered.filter(l=>{const s=l.status||"";return s==="In Transit"||s==="Going to Pickup";}),color:"var(--blue)"})}><div className="ml">In Transit</div><div className="mv cb">{inT}</div></div>
-        <div className="mc" style={{cursor:"pointer"}} onClick={()=>setDrill({label:"Delivered Loads",loads:filtered.filter(l=>l.status==="Delivered"||(!l.status&&l.dlv&&new Date(l.dlv)<new Date())),color:"var(--green)"})}><div className="ml">Delivered</div><div className="mv cg">{dlv}</div></div>
+        <div className="mc" style={{cursor:"pointer"}} onClick={()=>setDrill({label:"Going to Pickup Loads",loads:filtered.filter(l=>getAutoStatus(l)==="Going to Pickup"),color:"var(--amb)"})}><div className="ml">Going to Pickup</div><div className="mv">{toPu}</div></div>
+        {!isAdmin&&<div className="mc" style={{cursor:"pointer"}} onClick={()=>setDrill({label:"My Pay Loads",loads:filtered,color:"var(--green)"})}><div className="ml">My Pay</div><div className="mv cg">${profit.toFixed(0)}</div></div>}
+        <div className="mc" style={{cursor:"pointer"}} onClick={()=>setDrill({label:"In Transit Loads",loads:filtered.filter(l=>getAutoStatus(l)==="In Transit"),color:"var(--blue)"})}><div className="ml">In Transit</div><div className="mv cb">{inT}</div></div>
+        <div className="mc" style={{cursor:"pointer"}} onClick={()=>setDrill({label:"Delivered Loads",loads:filtered.filter(l=>getAutoStatus(l)==="Delivered"),color:"var(--green)"})}><div className="ml">Delivered</div><div className="mv cg">{dlv}</div></div>
       </div>
+      {isAdmin&&editL&&<div style={{position:"relative",zIndex:1100}}><ExModal load={editL} isAdmin={true} users={users} drivers={ctx.drivers} carriers={carriers} onClose={()=>setEditL(null)} onSave={d=>{ctx.setLoads(loads.map(l=>l.id===editL.id?{...l,...d}:l));setEditL(null);}}/></div>}
       {drill&&<div style={{position:"fixed",inset:0,background:"rgba(0,0,0,.7)",zIndex:1000,display:"flex",alignItems:"flex-start",justifyContent:"center",paddingTop:60,overflowY:"auto"}} onClick={e=>e.target===e.currentTarget&&setDrill(null)}>
-        <div style={{background:"var(--card)",border:"1px solid var(--b)",borderRadius:12,width:"min(900px,95vw)",maxHeight:"80vh",display:"flex",flexDirection:"column",boxShadow:"0 24px 60px rgba(0,0,0,.5)"}}>
+        <div style={{background:"var(--card)",border:"1px solid var(--b)",borderRadius:12,width:"min(1120px,95vw)",maxHeight:"80vh",display:"flex",flexDirection:"column",boxShadow:"0 24px 60px rgba(0,0,0,.5)"}}>
           <div style={{padding:"16px 20px",borderBottom:"1px solid var(--b)",display:"flex",justifyContent:"space-between",alignItems:"center",flexShrink:0}}>
             <div>
               <div style={{fontWeight:700,fontSize:14,color:drill.color}}>{drill.label}</div>
-              <div style={{fontSize:11,color:"var(--mu)",marginTop:2}}>{drill.loads.length} loads · Total: <strong style={{color:"var(--acc)"}}>${drill.loads.reduce((s,l)=>s+(l.amount||0),0).toLocaleString()}</strong>{drill.extra&&<span style={{marginLeft:8,color:"var(--mu)"}}>· {drill.extra}</span>}</div>
+              <div style={{fontSize:11,color:"var(--mu)",marginTop:2}}>{dl.length} load{dl.length!==1?"s":""} · Total: <strong style={{color:"var(--acc)"}}>${dl.reduce((s,l)=>s+(l.amount||0),0).toLocaleString()}</strong>{isAdmin&&<span> · Disp. payout ${dlPay.toFixed(2)} · Company keeps ${(dlFee-dlPay).toFixed(2)} · Click a load to edit it</span>}</div>
             </div>
             <button onClick={()=>setDrill(null)} style={{background:"none",border:"none",color:"var(--mu)",fontSize:18,cursor:"pointer",padding:"4px 8px"}}>✕</button>
           </div>
-          <div style={{overflowY:"auto",padding:"0 20px 20px"}}>
-            {drill.loads.length===0?<div style={{textAlign:"center",padding:40,color:"var(--mu)"}}>No loads found</div>:
+          <div style={{overflow:"auto",padding:"0 20px 20px"}}>
+            {dl.length===0?<div style={{textAlign:"center",padding:40,color:"var(--mu)"}}>No loads found</div>:
             <table style={{width:"100%",borderCollapse:"collapse",marginTop:12}}>
-              <thead><tr style={{position:"sticky",top:0,background:"var(--card)"}}>{["LOAD #","CARRIER","DRIVER","ROUTE","AMOUNT","FEE","STATUS","DATE"].map(h=><th key={h} style={{padding:"8px 10px",textAlign:"left",fontSize:10,fontWeight:700,color:"var(--mu)",borderBottom:"1px solid var(--b)",textTransform:"uppercase",letterSpacing:".5px"}}>{h}</th>)}</tr></thead>
-              <tbody>{drill.loads.map((l,i)=>{
-                const fee=(l.amount||0)*(l.pct||sess.pct||3)/100;
-                return(<tr key={l.id} style={{borderBottom:"1px solid rgba(37,42,56,.5)",background:i%2===0?"transparent":"rgba(255,255,255,.01)"}}>
+              <thead><tr style={{position:"sticky",top:0,background:"var(--card)"}}>{["LOAD #","CARRIER","DRIVER",...(isAdmin?["DISPATCHER"]:[]),"ROUTE","AMOUNT",...(isAdmin?["RATE"]:[]),"DISP. PAY",...(isAdmin?["CO. KEEPS"]:[]),"STATUS","DATE"].map(h=><th key={h} style={{padding:"8px 10px",textAlign:"left",fontSize:10,fontWeight:700,color:"var(--mu)",borderBottom:"1px solid var(--b)",textTransform:"uppercase",letterSpacing:".5px"}}>{h}</th>)}</tr></thead>
+              <tbody>{dl.map((l,i)=>{
+                const fee=(l.amount||0)*getLoadDispPct(l)/100,st=getAutoStatus(l);
+                return(<tr key={l.id} title={isAdmin?"Click to edit this load":undefined} onClick={isAdmin?()=>setEditL(l):undefined} style={{borderBottom:"1px solid rgba(37,42,56,.5)",cursor:isAdmin?"pointer":"default",background:i%2===0?"transparent":"rgba(255,255,255,.01)"}}>
                   <td style={{padding:"8px 10px",fontFamily:"monospace",fontSize:11,color:"var(--mu)"}}>{l.loadNum}</td>
                   <td style={{padding:"8px 10px",fontSize:11}}>{(l.carrier||"").split(" ")[0]}</td>
                   <td style={{padding:"8px 10px",fontWeight:600,fontSize:12}}>{l.driver}</td>
+                  {isAdmin&&<td style={{padding:"8px 10px",fontSize:12}}>{l.dispatcher||"—"}</td>}
                   <td style={{padding:"8px 10px",fontSize:11,color:"var(--mu)",maxWidth:180,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{l.pickup} → {l.delivery}</td>
                   <td style={{padding:"8px 10px",fontWeight:700,color:"var(--acc)"}}>${(l.amount||0).toLocaleString()}</td>
-                  <td style={{padding:"8px 10px",fontWeight:700,color:"var(--green)"}}>${fee.toFixed(0)}</td>
-                  <td style={{padding:"8px 10px"}}><span style={{fontSize:10,padding:"2px 7px",borderRadius:4,background:l.status==="Delivered"?"rgba(34,197,94,.15)":l.status==="In Transit"?"rgba(59,130,246,.15)":"rgba(245,158,11,.15)",color:l.status==="Delivered"?"var(--green)":l.status==="In Transit"?"var(--blue)":"var(--amb)"}}>{l.status||"Pending"}</span></td>
+                  {isAdmin&&<td style={{padding:"8px 10px",fontSize:12}}>{getLoadDispPct(l)}%</td>}
+                  <td style={{padding:"8px 10px",fontWeight:700,color:"var(--blue)"}}>${fee.toFixed(2)}</td>
+                  {isAdmin&&<td style={{padding:"8px 10px",fontWeight:700,color:"var(--green)"}}>${((l.amount||0)*coPct(l,carriers)/100-fee).toFixed(2)}</td>}
+                  <td style={{padding:"8px 10px"}}><span style={{fontSize:10,padding:"2px 7px",borderRadius:4,background:st==="Delivered"?"rgba(34,197,94,.15)":st==="In Transit"?"rgba(59,130,246,.15)":"rgba(245,158,11,.15)",color:st==="Delivered"?"var(--green)":st==="In Transit"?"var(--blue)":"var(--amb)"}}>{st}</span></td>
                   <td style={{padding:"8px 10px",fontSize:10,color:"var(--mu)"}}>{(l.ts||l.date||"").slice(0,10)}</td>
                 </tr>);
               })}</tbody>
@@ -1222,18 +1240,18 @@ function Dash({ctx,setTab,Mob}){
         </div>
         {(()=>{
           const pctGroups={};
-          filtered.forEach(l=>{const rate=l.pct||0.5;const p=rate.toString();if(!pctGroups[p])pctGroups[p]={rev:0,pay:0,n:0};pctGroups[p].rev+=l.amount||0;pctGroups[p].pay+=(l.amount||0)*rate/100;pctGroups[p].n++;});
+          filtered.forEach(l=>{const rate=getLoadDispPct(l);const p=String(rate);if(!pctGroups[p])pctGroups[p]={rev:0,pay:0,fee:0,n:0,loads:[]};pctGroups[p].loads.push(l);pctGroups[p].fee+=(l.amount||0)*coPct(l,carriers)/100;pctGroups[p].rev+=l.amount||0;pctGroups[p].pay+=(l.amount||0)*rate/100;pctGroups[p].n++;});
           const entries=Object.entries(pctGroups).sort((a,b)=>parseFloat(b[0])-parseFloat(a[0]));
           if(entries.length<=1)return null;
           return(<div style={{marginBottom:12}}>
             <div style={{fontSize:10,fontWeight:700,color:"var(--mu)",textTransform:"uppercase",letterSpacing:".5px",marginBottom:6}}>Profit by Dispatcher Rate</div>
             <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
               {entries.map(([pct,v])=>(
-                <div key={pct} className="mc" style={{flex:1,minWidth:160,background:"var(--sf)",border:"1px solid var(--b)"}}>
+                <div key={pct} className="mc" title="Click to see these loads" onClick={()=>setDrill({label:pct+"% rate loads",loads:v.loads,color:"var(--acc)",rate:pct})} style={{flex:1,minWidth:160,background:"var(--sf)",border:"1px solid var(--b)",cursor:"pointer"}}>
                   <div className="ml">{pct}% rate · {v.n} load{v.n!==1?"s":""}</div>
                   <div style={{display:"flex",gap:10,marginTop:4}}>
                     <div><div style={{fontSize:9,color:"var(--mu)"}}>Disp. Payout</div><div style={{fontWeight:700,color:"var(--blue)",fontSize:14}}>${v.pay.toFixed(0)}</div></div>
-                    <div><div style={{fontSize:9,color:"var(--mu)"}}>Co. Keeps</div><div style={{fontWeight:700,color:"var(--green)",fontSize:14}}>${(v.rev*3/100-v.pay).toFixed(0)}</div></div>
+                    <div><div style={{fontSize:9,color:"var(--mu)"}}>Co. Keeps</div><div style={{fontWeight:700,color:"var(--green)",fontSize:14}}>${(v.fee-v.pay).toFixed(0)}</div></div>
                   </div>
                 </div>
               ))}
@@ -1331,7 +1349,7 @@ function LoadBoard({ctx,setTab,Mob}){
   const canL=isAdmin||(ctx.can?ctx.can("loads"):false);// dispatchers with "Loads: Can edit"
   // Admins see all loads; dispatchers only see loads where dispatcher===their name
   const myLoads=loads;
-  const[q,sq]=useState("");const[fs,sfs]=useState("All");const[drvF,sdrF]=useState("");const[factF,sfactF]=useState("All");const[editL,setEL]=useState(null);const[openL,setOL]=useState(null);const[expL,setExpL]=useState(null);
+  const[q,sq]=useState("");const[fs,sfs]=useState("All");const[drvF,sdrF]=useState("");const[factF,sfactF]=useState("All");const[othF,sOth]=useState(false);const[editL,setEL]=useState(null);const[openL,setOL]=useState(null);const[expL,setExpL]=useState(null);
   const[dateType,setDT]=useState("pu");// "pu" or "dlv"
   const[dateFrom,setDF]=useState("");const[dateTo,setDT2]=useState("");
   const[pickupF,setPF]=useState("");const[deliveryF,setDelF]=useState("");
@@ -1348,14 +1366,14 @@ function LoadBoard({ctx,setTab,Mob}){
     const factM=factF==="All"||(l.factoring===factF&&!(factF==="NO"&&carrNoFact(l,ctx.carriers)));
     const puM=!pickupF||( l.pickup||"").toLowerCase().includes(pickupF.toLowerCase());
     const dlvM=!deliveryF||(l.delivery||"").toLowerCase().includes(deliveryF.toLowerCase());
-    return m&&dFrom&&dTo&&drvM&&factM&&puM&&dlvM&&(fs==="All"||getAutoStatus(l)===fs);
+    return m&&dFrom&&dTo&&drvM&&(!othF||isOther(l))&&factM&&puM&&dlvM&&(fs==="All"||getAutoStatus(l)===fs);
   }).sort((a,b)=>{
     if(sortBy==="pu")return new Date(a.pu||0)-new Date(b.pu||0);
     if(sortBy==="dlv")return new Date(a.dlv||0)-new Date(b.dlv||0);
     return new Date(b.ts||b.date||0)-new Date(a.ts||a.date||0);// newest first
   });
-  const hasFilters=q||dateFrom||dateTo||drvF||factF!=="All"||pickupF||deliveryF||fs!=="All";
-  const clearAll=()=>{sq("");setDF("");setDT2("");sdrF("");sfactF("All");setPF("");setDelF("");sfs("All");};
+  const hasFilters=q||othF||dateFrom||dateTo||drvF||factF!=="All"||pickupF||deliveryF||fs!=="All";
+  const clearAll=()=>{sq("");sOth(false);setDF("");setDT2("");sdrF("");sfactF("All");setPF("");setDelF("");sfs("All");};
   const upd=(id,k,v)=>ctx.setLoads(loads.map(l=>l.id===id?{...l,[k]:v}:l));
   const del=(id)=>{if(window.confirm("Delete load?")){markLoadsDeleted([id]);ctx.setLoads(loads.filter(l=>l.id!==id));}};
   const saveFile=(id,field,data)=>ctx.setLoads(loads.map(l=>l.id===id?{...l,[field]:data}:l));
@@ -1378,11 +1396,12 @@ function LoadBoard({ctx,setTab,Mob}){
     <div style={{display:"flex",gap:6,flexWrap:"wrap",alignItems:"center",margin:"0 0 12px"}}>
       {[["All","All loads"],...BOARD_ST.filter(s=>s!=="Cancelled").map(s=>[s,s])].map(([v,lab])=>{
         const ls=v==="All"?myLoads:myLoads.filter(l=>getAutoStatus(l)===v);
-        const trucks=new Set(ls.map(l=>_cName(l.driver)).filter(Boolean)).size;
+        const trucks=new Set(ls.map(l=>isOther(l)?"OTHER "+l.id:_cName(l.driver)).filter(Boolean)).size;// each Other load counts as its own truck
         const active=v==="Going to Pickup"||v==="In Transit";
         return <button key={v} className={"btn btn-sm "+(fs===v?"btn-p":"btn-s")} onClick={()=>sfs(fs===v&&v!=="All"?"All":v)} title={active?trucks+" truck"+(trucks===1?"":"s")+" · "+ls.length+" load"+(ls.length===1?"":"s"):ls.length+" loads"}>{lab} <span style={{opacity:.75,marginLeft:4}}>{active?<>{ls.length} load{ls.length===1?"":"s"} · <b>{trucks} truck{trucks===1?"":"s"}</b></>:ls.length}</span></button>;})}
       <span style={{width:1,height:20,background:"var(--b)",margin:"0 4px"}}/>
       <button className={"btn btn-sm "+(factF==="NO"?"btn-p":"btn-s")} onClick={()=>sfactF(factF==="NO"?"All":"NO")}>Unfactored <span style={{opacity:.7,marginLeft:4}}>{myLoads.filter(l=>l.factoring==="NO"&&!carrNoFact(l,ctx.carriers)).length}</span></button>
+      <button className={"btn btn-sm "+(othF?"btn-p":"btn-s")} onClick={()=>sOth(o=>!o)} title="Loads with Other as the driver">Other <span style={{opacity:.7,marginLeft:4}}>{myLoads.filter(isOther).length}</span></button>
     </div>
     <div className="con">
       {openL&&<div id="ld-panel"><LoadDetail load={loads.find(l=>String(l.id)===String(openL))} onClose={()=>setOL(null)} onUpdate={(id,d)=>ctx.setLoads(loads.map(l=>l.id===id?{...l,...d}:l))} onFile={saveFile}/></div>}
@@ -1455,7 +1474,7 @@ function LoadBoard({ctx,setTab,Mob}){
         })}
       </tbody></table></div>
     </div>
-    {editL&&<ExModal load={editL} isAdmin={canL} feeEdit={ctx.isAdmin} onClose={()=>setEL(null)} onSave={d=>{ctx.setLoads(loads.map(l=>l.id===editL.id?{...l,...d}:l));setEL(null)}}/>}
+    {editL&&<ExModal load={editL} isAdmin={canL} feeEdit={ctx.isAdmin} users={ctx.users} drivers={ctx.drivers} carriers={ctx.carriers} onClose={()=>setEL(null)} onSave={d=>{ctx.setLoads(loads.map(l=>l.id===editL.id?{...l,...d}:l));setEL(null)}}/>}
   </>);
 }
 
@@ -1640,7 +1659,15 @@ function TimeWin({label,f,k,set}){
     {ty==="24h"&&<div style={{fontSize:12,color:"var(--mu)",padding:"7px 0"}}>Open 24 hours, no time needed</div>}
   </div>;
 }
-function ExModal({load,onClose,onSave,isAdmin,feeEdit=isAdmin}){
+// Dispatcher list: active admins and dispatchers. A saved name that is not in the list stays visible until it is changed.
+function DispSelect({users,value,onChange}){
+  const names=(users||[]).filter(x=>!x.inactive&&(x.role==="admin"||x.role==="dispatcher")&&x.name).map(x=>x.name.trim()).filter((n,i,a)=>a.findIndex(y=>_cName(y)===_cName(n))===i).sort((a,b)=>a.localeCompare(b));
+  const cur=names.find(n=>_cName(n)===_cName(value));
+  return <select value={cur||value||""} onChange={e=>onChange(e.target.value)}>
+    {!cur&&<option value={value||""}>{value?value+" (not an active user)":"— Select Dispatcher —"}</option>}
+    {names.map(n=><option key={n} value={n}>{n}</option>)}</select>;
+}
+function ExModal({load,onClose,onSave,isAdmin,feeEdit=isAdmin,users,drivers,carriers}){
   const[f,sf]=useState({
     loadNum:load.loadNum||"",carrier:load.carrier||"",driver:load.driver||"",
     pickup:load.pickup||"",delivery:load.delivery||"",
@@ -1649,12 +1676,19 @@ function ExModal({load,onClose,onSave,isAdmin,feeEdit=isAdmin}){
     amount:load.amount||"",miles:load.miles||"",dh:load.dh||"",
     broker:load.broker||"",brokerMC:load.brokerMC||"",brokerEmail:load.brokerEmail||"",brokerPhone:load.brokerPhone||"",
     status:load.status||"",factoring:load.factoring||"NO",loadType:load.loadType||"Dry Van",
-    dispatcher:load.dispatcher||"",pct:load.pct||3,
+    dispatcher:load.dispatcher||"",pct:load.pct??3,
     notes:load.notes||"",poNote:load.poNote||"",
     cancelled:load.cancelled||false,exNote:load.exNote||""
   });
   const sts=f.loadType==="Power Only"?PO_ST:STATUSES;
   const u=(k,v)=>sf(x=>({...x,[k]:v}));
+  const rateOf=n=>{const d=(users||[]).find(x=>!x.inactive&&x.role!=="carrier"&&x.role!=="sdr"&&_cName(x.name)===_cName(n));return d?((d.id===1||d.id===2)?0:(d.pct??3)):null;};
+  // New dispatcher on the load = that dispatcher's rate. Same dispatcher = the rate saved on the load.
+  const setDisp=v=>{const r=_cName(v)===_cName(load.dispatcher)?(load.pct??3):rateOf(v);sf(x=>({...x,dispatcher:v,pct:r===null?x.pct:r}));};
+  const uRate=rateOf(f.dispatcher);
+  // This carrier's active drivers + Other. A name that is not on the Drivers page stays as it is until changed.
+  const drvOpts=(drivers||[]).filter(d=>_cName(d.carrier)===_cName(f.carrier)&&(!drvInactive(d,carriers)||_cName(d.name)===_cName(f.driver))).map(d=>d.name);
+  const curDrv=[...drvOpts,"Other"].find(n=>_cName(n)===_cName(f.driver));
   const Section=({title})=><div style={{fontSize:9,fontWeight:700,color:"var(--acc)",textTransform:"uppercase",letterSpacing:1,marginBottom:6,marginTop:14,paddingBottom:4,borderBottom:"1px solid var(--b)"}}>{title}</div>;
   return(
     <div className="modal-bg" onClick={e=>e.target===e.currentTarget&&onClose()}>
@@ -1667,9 +1701,10 @@ function ExModal({load,onClose,onSave,isAdmin,feeEdit=isAdmin}){
               <div className="fl"><label>Load #</label><input value={f.loadNum} onChange={e=>u("loadNum",e.target.value)}/></div>
               <div className="fl"><label>Load Type</label><select value={f.loadType} onChange={e=>u("loadType",e.target.value)}><option>Dry Van</option><option>Reefer</option><option>Flatbed</option><option>Power Only</option><option>Box Truck</option></select></div>
               <div className="fl"><label>Carrier</label><input value={f.carrier} onChange={e=>u("carrier",e.target.value)}/></div>
-              <div className="fl"><label>Driver</label><input value={f.driver} onChange={e=>u("driver",e.target.value)}/></div>
-              <div className="fl"><label>Dispatcher</label><input value={f.dispatcher} onChange={e=>u("dispatcher",e.target.value)}/></div>
-              {feeEdit&&<div className="fl"><label>Disp. Fee %</label><input type="number" value={f.pct} onChange={e=>u("pct",parseFloat(e.target.value)||3)}/></div>}
+              <div className="fl"><label>Driver</label><select value={curDrv||f.driver} onChange={e=>u("driver",e.target.value)}>{!curDrv&&<option value={f.driver}>{f.driver||"— Select Driver —"}</option>}{drvOpts.map((n,i)=><option key={i} value={n}>{n}</option>)}<option value="Other">Other</option></select></div>
+              <div className="fl"><label>Dispatcher</label><DispSelect users={users} value={f.dispatcher} onChange={setDisp}/></div>
+              {feeEdit&&<div className="fl"><label>Disp. Fee %</label><input type="number" step="0.1" value={f.pct} onChange={e=>u("pct",e.target.value===""?"":parseFloat(e.target.value))}/>
+                {uRate!==null&&Number(f.pct)!==Number(uRate)&&<div style={{fontSize:11.5,color:"var(--amb)",marginTop:5,display:"flex",gap:6,alignItems:"center",flexWrap:"wrap"}}>{f.dispatcher}'s rate is {uRate}%<button type="button" className="btn btn-s btn-sm" onClick={()=>u("pct",uRate)}>Use {uRate}%</button></div>}</div>}
             </div>
             <Section title="Route & Dates"/>
             <div className="fg">
@@ -1716,7 +1751,7 @@ function ExModal({load,onClose,onSave,isAdmin,feeEdit=isAdmin}){
             <input type="checkbox" checked={!!f.cancelled} onChange={e=>u("cancelled",e.target.checked)}/>Mark as Cancelled
           </label>
         </div>
-        <div className="mf"><button className="btn btn-s" onClick={onClose}>Cancel</button><button className="btn btn-p" onClick={()=>onSave(f)}>Save All Changes</button></div>
+        <div className="mf"><button className="btn btn-s" onClick={onClose}>Cancel</button><button className="btn btn-p" onClick={()=>onSave({...f,pct:f.pct===""||isNaN(f.pct)?(load.pct??3):Number(f.pct)})}>Save All Changes</button></div>
       </div>
     </div>
   );
@@ -1988,11 +2023,11 @@ Return ONLY the JSON object.`;
   };
 
   const submit=()=>{
-    if(!f.loadNum||!f.carrier||!f.driver){alert("Load #, Carrier, Driver required.");return;}
+    if(!f.loadNum||!f.carrier||!f.driver||!f.dispatcher){alert("Load #, Carrier, Driver, Dispatcher required.");return;}
     const newId=Date.now();
     // Save doc to separate key — survives Supabase sync wipes
     if(f.rateCon&&f.rateCon.length>5){saveDoc(newId,"rc",f.rateCon);syncDocUrl(newId,"rc",f.rateCon);}
-    setLoads([...loads,{...f,id:newId,ts,date:ts.slice(0,10),amount:amt,miles:miles||null,dh,exNote:"",cancelled:false,pct:(sess.pct??3)}]);
+    setLoads([...loads,{...f,id:newId,ts,date:ts.slice(0,10),amount:amt,miles:miles||null,dh,exNote:"",cancelled:false,pct:(()=>{const du=(ctx.users||[]).find(x=>!x.inactive&&_cName(x.name)===_cName(f.dispatcher));return du?((du.id===1||du.id===2)?0:(du.pct??3)):(sess.pct??3);})()}]);
     so(true);sf(blank);srcp([]);srt("");setTimeout(()=>so(false),3000);
   };
 
@@ -2044,14 +2079,14 @@ Return ONLY the JSON object.`;
             <div style={{fontSize:10,fontWeight:700,color:"var(--amb)",letterSpacing:".5px",marginBottom:10}}>MANUAL — not on rate con</div>
             <div className="fg">
               <div className="fl"><label>Carrier *</label><select value={f.carrier} onChange={e=>set("carrier",e.target.value)}><option value="">— Select Carrier —</option>{carriers.filter(c=>!c.inactive||c.name===f.carrier).map(c=><option key={c.id} value={c.name}>{c.name}</option>)}</select></div>
-              <div className="fl"><label>Driver *{!f.carrier&&<span style={{color:"var(--mu)",textTransform:"none",letterSpacing:0,fontWeight:400,fontSize:9}}> (select carrier first)</span>}</label><select key={"drv-sel-"+f.carrier} value={f.driver} onChange={e=>set("driver",e.target.value)}><option value="">— Select Driver —</option>{(f.carrier?drivers.filter(d=>d.carrier===f.carrier):drivers).filter(d=>!drvInactive(d,carriers)||d.name===f.driver).map(d=><option key={d.id} value={d.name}>{d.name}{!f.carrier?" — "+d.carrier.split(" ")[0]:""}</option>)}</select></div>
+              <div className="fl"><label>Driver *{!f.carrier&&<span style={{color:"var(--mu)",textTransform:"none",letterSpacing:0,fontWeight:400,fontSize:9}}> (select carrier first)</span>}</label><select key={"drv-sel-"+f.carrier} value={f.driver} onChange={e=>set("driver",e.target.value)}><option value="">— Select Driver —</option>{(f.carrier?drivers.filter(d=>d.carrier===f.carrier):drivers).filter(d=>!drvInactive(d,carriers)||d.name===f.driver).map(d=><option key={d.id} value={d.name}>{d.name}{!f.carrier?" — "+d.carrier.split(" ")[0]:""}</option>)}<option value="Other">Other</option></select></div>
               <div className="fl"><label>Deadhead Miles</label><input type="number" value={f.dh} onChange={e=>set("dh",e.target.value)}/></div>
               {(parseFloat(f.miles)||0)+(parseFloat(f.dh)||0)>0&&<div className="fl s2" style={{background:"rgba(240,165,0,.06)",border:"1px solid rgba(240,165,0,.2)",borderRadius:7,padding:"8px 12px",display:"flex",alignItems:"center",gap:12}}>
                 <div style={{fontSize:10,color:"var(--mu)",textTransform:"uppercase",fontWeight:700}}>Total Miles</div>
                 <div style={{fontSize:18,fontWeight:800,color:"var(--acc)"}}>{((parseFloat(f.miles)||0)+(parseFloat(f.dh)||0)).toFixed(0)}</div>
                 <div style={{fontSize:10,color:"var(--mu)"}}>{parseFloat(f.miles)||0} loaded + {parseFloat(f.dh)||0} deadhead</div>
               </div>}
-              <div className="fl"><label>Dispatcher</label><input value={f.dispatcher} onChange={e=>set("dispatcher",e.target.value)}/></div>
+              <div className="fl"><label>Dispatcher *</label><DispSelect users={ctx.users} value={f.dispatcher} onChange={v=>set("dispatcher",v)}/></div>
               {isPO&&<div className="fl s2"><label>Power Only Notes</label><textarea rows={2} value={f.poNote} onChange={e=>set("poNote",e.target.value)}/></div>}
               <div className="fl s2"><label>Booking Notes</label><textarea rows={3} placeholder="Pickup time, dock #, driver instructions..." value={f.notes} onChange={e=>set("notes",e.target.value)}/></div>
             </div>
@@ -2502,9 +2537,13 @@ function Invoices({ctx}){
 
   const sl=loads.filter(l=>sel.includes(l.id));
   const tot=sl.reduce((s,l)=>s+(l.amount||0),0);
-  const CARRIER_PCT=3;
-  const fee=+sl.reduce((s,l)=>s+(l.amount||0)*CARRIER_PCT/100,0).toFixed(2);
-  const pct=CARRIER_PCT;
+  const feeOf=l=>(l.amount||0)*coPct(l,carriers)/100;
+  const feeSum=a=>+a.reduce((s,l)=>s+feeOf(l),0).toFixed(2);
+  const fee=feeSum(sl);
+  const rates=[...new Set(sl.map(l=>coPct(l,carriers)))];
+  const pct=rates.length===1?rates[0]:tot?+(fee/tot*100).toFixed(2):3;// mixed rates: the average that was charged
+  const pctTxt=sl.length?pctList(rates):"3%";
+  const showRate=rates.some(r=>r!==3);// the invoice shows each load's % unless every load is at the usual 3%
   // carriers represented in selection
   const selCarriers=[...new Set(sl.map(l=>l.carrier).filter(Boolean))];
 
@@ -2530,7 +2569,7 @@ function Invoices({ctx}){
 
   const gen=()=>{
     if(!sl.length){alert("Select at least one load.");return;}
-    setInv([...(invoices||[]),{id:Date.now(),num:invNum,carrier:selCarriers.join(" + "),carriers:selCarriers,amount:fee,loadTotal:tot,date:todayStr,received:false,submitted:false,returned:false,loadIds:sel,pct}]);
+    setInv([...(invoices||[]),{id:Date.now(),num:invNum,carrier:selCarriers.join(" + "),carriers:selCarriers,amount:fee,loadTotal:tot,date:todayStr,received:false,submitted:false,returned:false,loadIds:sel,pct,carrFees:Object.fromEntries(selCarriers.map(c=>[_cName(c),feeSum(sl.filter(l=>l.carrier===c))]))}]);
     sp(true);
   };
 
@@ -2575,7 +2614,7 @@ function Invoices({ctx}){
         <div id="invoice-wrap">
           {carrKeys.map((carr,ci)=>{
             const cdata=byCarr[carr];
-            const carrFee=+(cdata.tot*(pct/100)).toFixed(2);
+            const carrFee=feeSum(cdata.loads);
             const isSingle=carrKeys.length===1;
             return(
               <div key={carr} style={{background:"#fff",color:"#111",fontFamily:"Arial,sans-serif",maxWidth:860,margin:"0 auto",fontSize:13,pageBreakAfter:"always"}}>
@@ -2593,7 +2632,7 @@ function Invoices({ctx}){
                 </div>}
                 {/* Meta bar — first page only */}
                 {ci===0&&<div style={{background:"#f8f9fc",borderBottom:"1px solid #e0e4ef",padding:"13px 32px",display:"flex",gap:22,flexWrap:"wrap"}}>
-                  {[["INVOICE DATE",todayStr],["DUE DATE",todayStr],["GRAND LOAD","$"+tot.toLocaleString()],...carrKeys.map(c=>[c.split(" ")[0].toUpperCase()+" DISPATCH","$"+(+(byCarr[c].tot*(pct/100)).toFixed(2)).toLocaleString()]),["GRAND DISPATCH","$"+fee.toFixed(2)]].map(([l,v])=>(
+                  {[["INVOICE DATE",todayStr],["DUE DATE",todayStr],["GRAND LOAD","$"+tot.toLocaleString()],...carrKeys.map(c=>[c.split(" ")[0].toUpperCase()+" DISPATCH","$"+feeSum(byCarr[c].loads).toLocaleString()]),["GRAND DISPATCH","$"+fee.toFixed(2)]].map(([l,v])=>(
                     <div key={l}><div style={{fontSize:9,color:"#888",fontWeight:700,textTransform:"uppercase",letterSpacing:".5px",marginBottom:2}}>{l}</div><div style={{fontWeight:700,fontSize:13}}>{v}</div></div>
                   ))}
                 </div>}
@@ -2614,7 +2653,7 @@ function Invoices({ctx}){
                         {showDriver&&<td style={{padding:"7px 12px",fontSize:12,fontWeight:600}}>{l.driver||"—"}</td>}
                         {showMiles&&<td style={{padding:"7px 12px",fontSize:12}}>{l.miles?l.miles+" mi":"—"}</td>}
                         <td style={{padding:"7px 12px",fontSize:12,fontWeight:600}}>${(l.amount||0).toLocaleString()}</td>
-                        <td style={{padding:"7px 12px",fontSize:12,fontWeight:700,color:"#1a2f5e"}}>${((l.amount||0)*(pct/100)).toFixed(2)}</td>
+                        <td style={{padding:"7px 12px",fontSize:12,fontWeight:700,color:"#1a2f5e"}}>${feeOf(l).toFixed(2)}{showRate&&<span style={{fontWeight:400,color:"#888",marginLeft:5}}>({coPct(l,carriers)}%)</span>}</td>
                       </tr>
                     ))}</tbody>
                   </table>
@@ -2655,7 +2694,7 @@ function Invoices({ctx}){
                 <table style={{width:"100%",borderCollapse:"collapse",border:"1px solid #e0e4ef"}}>
                   <thead><tr style={{background:"#1a2f5e"}}>{["CLIENT","LOADS","LOAD TOTAL","DISPATCH TOTAL"].map(h=><th key={h} style={{padding:"10px 14px",textAlign:"left",color:"#fff",background:"#1a2f5e",fontSize:11,fontWeight:700,position:"static"}}>{h}</th>)}</tr></thead>
                   <tbody>{carrKeys.map((carr,i)=>{
-                    const cFee=+(byCarr[carr].tot*(pct/100)).toFixed(2);
+                    const cFee=feeSum(byCarr[carr].loads);
                     return(<tr key={carr} style={{background:i%2===0?"#fff":"#f8f9fc",borderBottom:"1px solid #e8ecf5"}}>
                       <td style={{padding:"12px 14px",fontSize:13,fontWeight:600}}>{carr}</td>
                       <td style={{padding:"12px 14px",fontSize:13,textAlign:"center"}}>{byCarr[carr].loads.length}</td>
@@ -2848,7 +2887,7 @@ function Invoices({ctx}){
             <div style={{background:"var(--sf)",border:"1px solid var(--b)",borderRadius:7,padding:"10px 12px",marginBottom:10}}>
               <div style={{fontSize:9,color:"var(--mu)",fontWeight:700,textTransform:"uppercase",marginBottom:6}}>Selection Summary</div>
               <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:6}}>
-                {[["Loads",sl.length],["Total","$"+tot.toLocaleString()],[pct+"%","$"+fee.toFixed(2)]].map(([l,v])=>(
+                {[["Loads",sl.length],["Total","$"+tot.toLocaleString()],["Fee "+pctTxt,"$"+fee.toFixed(2)]].map(([l,v])=>(
                   <div key={l} style={{textAlign:"center"}}><div style={{fontSize:9,color:"var(--mu)"}}>{l}</div><div style={{fontSize:14,fontWeight:800,color:"var(--acc)"}}>{v}</div></div>
                 ))}
               </div>
@@ -2868,7 +2907,7 @@ function Invoices({ctx}){
                 <div style={{fontWeight:800,fontSize:15,color:"var(--tx)",marginBottom:4}}>{invNum}</div>
                 {selCarriers.map(c=><div key={c} style={{fontSize:11,marginBottom:2}}>{c.split(" ")[0]}</div>)}
                 <div style={{fontSize:20,fontWeight:800,color:"var(--green)",margin:"10px 0"}}>${fee.toFixed(2)}</div>
-                <div style={{fontSize:11,color:"var(--mu)",marginBottom:14}}>{sl.length} load{sl.length>1?"s":""} · {pct}% fee</div>
+                <div style={{fontSize:11,color:"var(--mu)",marginBottom:14}}>{sl.length} load{sl.length>1?"s":""} · {pctTxt} fee</div>
                 <button className="btn btn-p" onClick={()=>sp(true)}>Preview & Print →</button>
               </div>
             :<div style={{fontSize:12,color:"var(--mu)",textAlign:"center",padding:20}}>
@@ -3492,7 +3531,7 @@ function Carriers({ctx}){
   const blank={name:"",mc:"",dot:"",owner:"",phone:"",email:"",address:"",rts:"",truckstopEmail:"",truckstop:"",rmis:"",ein:"",ssn:"",notes:""};
   const[f,sf]=useState(blank);const[editC,setEC]=useState(null);const[blIn,sbl]=useState("");const[blMC,sbm]=useState("");
   const carr=carriers.find(x=>x.id===sel);
-  const startEdit=(cr)=>{sf({name:cr.name,mc:cr.mc,dot:cr.dot||"",owner:cr.owner||"",phone:cr.phone||"",email:cr.email||"",address:cr.address||"",rts:cr.rts||"",truckstopEmail:cr.truckstopEmail||"",truckstop:cr.truckstop||"",rmis:cr.rmis||"",ein:cr.ein||"",ssn:cr.ssn||"",notes:cr.notes||""});setEC(cr);sa(true)};
+  const startEdit=(cr)=>{sf({name:cr.name,feePct:cr.feePct??"",feeWas:cr.feeWas,feeUntil:cr.feeUntil,mc:cr.mc,dot:cr.dot||"",owner:cr.owner||"",phone:cr.phone||"",email:cr.email||"",address:cr.address||"",rts:cr.rts||"",truckstopEmail:cr.truckstopEmail||"",truckstop:cr.truckstop||"",rmis:cr.rmis||"",ein:cr.ein||"",ssn:cr.ssn||"",notes:cr.notes||""});setEC(cr);sa(true)};
   const saveC=()=>{if(!f.name||!f.mc){alert("Name and MC required");return;}if(editC){setCar(carriers.map(x=>x.id===editC.id?{...x,...f}:x));setEC(null);}else setCar([...carriers,{...f,id:Date.now(),bl:[]}]);sf(blank);sa(false)};
   const addBL=()=>{if(!blIn.trim()&&!blMC.trim())return;setCar(carriers.map(x=>x.id===sel?{...x,bl:[...(x.bl||[]),{name:blIn.trim(),mc:blMC.trim()}]}:x));sbl("");sbm("")};
   const delBL=(idx)=>setCar(carriers.map(x=>x.id===sel?{...x,bl:(x.bl||[]).filter((_,i)=>i!==idx)}:x));
@@ -3506,7 +3545,8 @@ function Carriers({ctx}){
           <div className="fl"><label>Company Name *</label><input value={f.name} onChange={e=>sf(x=>({...x,name:e.target.value}))}/></div>
           <div className="fl"><label>MC # *</label><input value={f.mc} onChange={e=>sf(x=>({...x,mc:e.target.value}))}/></div>
           <div className="fl"><label>DOT #</label><input value={f.dot} onChange={e=>sf(x=>({...x,dot:e.target.value}))}/></div>
-          <div className="fl"><label>Dispatch fee % (carrier pays Vessel)</label><input type="number" step="0.1" placeholder="3" value={f.feePct??""} onChange={e=>sf(x=>({...x,feePct:e.target.value}))}/></div>
+          <div className="fl"><label>Dispatch fee % (carrier pays Vessel)</label><input type="number" step="0.1" placeholder="3" value={f.feePct??""} onChange={e=>sf(x=>({...x,feePct:e.target.value}))}/>
+            {f.feeWas!==undefined&&f.feeUntil&&<div style={{fontSize:11.5,color:"var(--mu)",marginTop:4}}>Loads picked up through {f.feeUntil}: {f.feeWas}%. After that: {f.feePct===""||f.feePct==null?3:f.feePct}%.</div>}</div>
           <div className="fl"><label>RMIS ID</label><input value={f.rmis} onChange={e=>sf(x=>({...x,rmis:e.target.value}))}/></div>
           <div className="fl"><label>EIN (W9)</label><input value={f.ein} onChange={e=>sf(x=>({...x,ein:e.target.value}))}/></div>
           <div className="fl"><label>Owner</label><input value={f.owner} onChange={e=>sf(x=>({...x,owner:e.target.value}))}/></div>
@@ -4016,7 +4056,7 @@ function Performance({ctx}){
 
   const bD={},bC={},bDsp={},bRoute={};
   filtered.forEach(l=>{
-    const d=l.driver||"?";if(!bD[d])bD[d]={n:0,rev:0};bD[d].n++;bD[d].rev+=l.amount||0;
+    const d=l.driver||"?";if(!bD[d])bD[d]={n:0,rev:0,fee:0};bD[d].fee+=(l.amount||0)*coPct(l,carriers)/100;bD[d].n++;bD[d].rev+=l.amount||0;
     const c=l.carrier||"?";if(!bC[c])bC[c]={n:0,rev:0};bC[c].n++;bC[c].rev+=l.amount||0;
     const ds=l.dispatcher||"?";if(!bDsp[ds])bDsp[ds]={n:0,rev:0,loads:[]};bDsp[ds].n++;bDsp[ds].rev+=l.amount||0;bDsp[ds].loads.push(l);
     if(l.pickup&&l.delivery){const r=(l.pickup.split(",")[0].trim())+" → "+(l.delivery.split(",")[0].trim());if(!bRoute[r])bRoute[r]={n:0,rev:0,rpm:[]};bRoute[r].n++;bRoute[r].rev+=l.amount||0;if(totMiles(l)&&l.amount)bRoute[r].rpm.push((l.amount/totMiles(l)));}
@@ -4106,20 +4146,20 @@ function Performance({ctx}){
       {filtered.length>0&&<>
         <div className="mg" style={{gridTemplateColumns:"repeat(3,1fr)"}}>
           <div className="mc"><div className="ml">Total Revenue</div><div className="mv cacc">${tot.toLocaleString()}</div></div>
-          <div className="mc"><div className="ml">Total Profit (3%)</div><div className="mv cg">${(tot*0.03).toFixed(0)}</div></div>
+          <div className="mc"><div className="ml">Total Dispatch Fees</div><div className="mv cg">${filtered.reduce((s,l)=>s+(l.amount||0)*coPct(l,carriers)/100,0).toFixed(0)}</div></div>
           <div className="mc"><div className="ml">Total Loads</div><div className="mv cb">{filtered.length}</div></div>
         </div>
         <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:14}}>
           <div>
             <div className="sh"><div className="st">By Driver</div></div>
             <div className="tw"><table><thead><tr><th>Driver</th><th>Loads</th><th>Revenue</th><th>Profit</th></tr></thead>
-            <tbody>{sort(bD).map(([d,v])=><tr key={d}><td style={{fontWeight:700}}>{d}</td><td><span className="bdg bx">{v.n}</span></td><td style={{color:"var(--green)",fontWeight:600}}>${v.rev.toLocaleString()}</td><td style={{color:"var(--acc)"}}>${(v.rev*0.03).toFixed(0)}</td></tr>)}</tbody></table></div>
+            <tbody>{sort(bD).map(([d,v])=><tr key={d}><td style={{fontWeight:700}}>{d}</td><td><span className="bdg bx">{v.n}</span></td><td style={{color:"var(--green)",fontWeight:600}}>${v.rev.toLocaleString()}</td><td style={{color:"var(--acc)"}}>${(v.fee).toFixed(0)}</td></tr>)}</tbody></table></div>
 
             <div className="sh" style={{marginTop:14}}><div className="st">By Dispatcher</div></div>
             <div className="tw"><table><thead><tr><th>Dispatcher</th><th>Loads</th><th>Revenue</th><th>Their Payout</th><th>Company Keeps</th></tr></thead>
             <tbody>{sort(bDsp).map(([d,v])=>{
               const payout=(v.loads||[]).reduce((s,l)=>s+(l.amount||0)*dispPct(d,l)/100,0);
-              const keeps=(v.loads||[]).reduce((s,l)=>s+(l.amount||0)*(3-dispPct(d,l))/100,0);
+              const keeps=(v.loads||[]).reduce((s,l)=>s+(l.amount||0)*(coPct(l,carriers)-dispPct(d,l))/100,0);
               const avgPct=isOwnerDisp(d)?0:(v.loads&&v.loads.length?(payout/Math.max(v.rev,1)*100).toFixed(1):0.5);
               return(<tr key={d}>
                 <td style={{fontWeight:700}}>{d}</td><td><span className="bdg bx">{v.n}</span></td>
@@ -4640,11 +4680,14 @@ function CarrierPortal({onLogout}){
   const c=data.carrier||{};const fee=Number(c.feePct)||0;
   const all=(data.loads||[]).map(l=>({...l,amount:Number(l.amount)||0,tm:totMiles(l),st:getAutoStatus(l)})).sort((a,b)=>(loadDt(b)||0)-(loadDt(a)||0));
   const isFree=l=>l.excl==="free";
+  const lp=l=>carrPct(c,l);// fee % of this load
+  const lf=l=>isFree(l)?0:l.amount*lp(l)/100;
   const live=all.filter(l=>!l.cancelled&&(!l.excl||isFree(l))&&l.st!=="Cancelled");
   const inPeriod=l=>{const d=loadDt(l);if(!d)return period==="all";const k=ym(d);return period==="all"||(period==="year"?k.startsWith(year+"-"):k===month);};
   const pl=live.filter(inPeriod);
   const sum=(a,f)=>a.reduce((s,x)=>s+f(x),0);
-  const rev=sum(pl,l=>l.amount),mi=sum(pl,l=>l.tm),feeAmt=sum(pl,l=>isFree(l)?0:l.amount)*fee/100;
+  const rev=sum(pl,l=>l.amount),mi=sum(pl,l=>l.tm),feeAmt=sum(pl,lf);
+  const feeTxt=a=>{const r=a.filter(l=>!isFree(l)).map(lp);return r.length?pctList(r):fee+"%";};
   const months=[...new Set([ym(now),...live.map(l=>loadDt(l)).filter(Boolean).map(ym)])].sort().reverse();
   const years=[...new Set(months.map(k=>k.slice(0,4)))].sort().reverse();
   const periodLabel=period==="all"?"All Time":period==="year"?year:mLabel(month);
@@ -4655,7 +4698,7 @@ function CarrierPortal({onLogout}){
     {period==="month"&&<select value={month} onChange={e=>setMonth(e.target.value)}>{months.map(k=><option key={k} value={k}>{mLabel(k)}</option>)}</select>}
     {period==="year"&&<select value={year} onChange={e=>setYear(e.target.value)}>{years.map(y=><option key={y}>{y}</option>)}</select>}
   </div>;
-  const header=sub=><div className="tb"><div><div className="pt">🏢 {c.name} — Carrier Portal</div><div className="ps">{[c.mc&&"MC "+c.mc,c.dot&&"DOT "+c.dot,"Dispatch fee "+fee+"%",sub].filter(Boolean).join(" · ")}</div></div>{tab!=="invoices"&&periodBar}</div>;
+  const header=sub=><div className="tb"><div><div className="pt">🏢 {c.name} — Carrier Portal</div><div className="ps">{[c.mc&&"MC "+c.mc,c.dot&&"DOT "+c.dot,"Dispatch fee "+feeTxt(live),sub].filter(Boolean).join(" · ")}</div></div>{tab!=="invoices"&&periodBar}</div>;
   const kv=(l,v,c)=><div><div style={{fontSize:9,color:"var(--mu)",textTransform:"uppercase",letterSpacing:".4px"}}>{l}</div><div style={{fontWeight:700,fontSize:13,color:c||"var(--tx)"}}>{v}</div></div>;
   const cgrid=ch=><div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:"8px 10px",marginTop:10}}>{ch}</div>;
   const stBadge=s=><span className={"bdg "+(s==="Delivered"?"bg":s==="Cancelled"?"br":s==="In Transit"?"bb":"bx")}>{s}</span>;
@@ -4665,7 +4708,7 @@ function CarrierPortal({onLogout}){
 
   // ── Overview
   if(tab==="overview"){
-    const byDrv={};pl.forEach(l=>{const k=l.driver||"—";(byDrv[k]=byDrv[k]||{n:0,rev:0,mi:0,fb:0});byDrv[k].n++;byDrv[k].rev+=l.amount;byDrv[k].mi+=l.tm;if(!isFree(l))byDrv[k].fb+=l.amount;});
+    const byDrv={};pl.forEach(l=>{const k=l.driver||"—";(byDrv[k]=byDrv[k]||{n:0,rev:0,mi:0,fb:0});byDrv[k].n++;byDrv[k].rev+=l.amount;byDrv[k].mi+=l.tm;byDrv[k].fb+=lf(l);});
     const truckOf=n=>(data.drivers||[]).find(d=>(d.name||"").toUpperCase()===(n||"").toUpperCase())||{};
     return<div style={{minHeight:"100vh",background:"var(--bg)"}}>{tabs}{header()}
       <div className="con">
@@ -4675,19 +4718,19 @@ function CarrierPortal({onLogout}){
           <div className="mc"><div className="ml">Gross Revenue</div><div className="mv cacc">{fmt0(rev)}</div></div>
           <div className="mc"><div className="ml">Miles (incl. DH)</div><div className="mv">{Math.round(mi).toLocaleString()}</div></div>
           <div className="mc"><div className="ml">Avg RPM (incl. DH)</div><div className="mv">{mi?"$"+(rev/mi).toFixed(2):"—"}</div></div>
-          <div className="mc"><div className="ml">Dispatch Fee ({fee}%)</div><div className="mv ca">{fmt(feeAmt)}</div></div>
+          <div className="mc"><div className="ml">Dispatch Fee ({feeTxt(pl)})</div><div className="mv ca">{fmt(feeAmt)}</div></div>
           <div className="mc"><div className="ml">Net to You</div><div className="mv cg">{fmt(rev-feeAmt)}</div></div>
         </div>
         <div className="sh"><div className="st">By Driver / Truck</div></div>
         {Object.keys(byDrv).length===0?<div style={{padding:30,textAlign:"center",color:"var(--mu)"}}>No loads in this period</div>:
         (mob?<div>{Object.entries(byDrv).sort((a,b)=>b[1].rev-a[1].rev).map(([n,v])=><div key={n} className="card" style={{padding:12,marginBottom:10}}>
           <div style={{display:"flex",justifyContent:"space-between",alignItems:"baseline"}}><b style={{fontSize:14}}>{n}{truckOf(n).truck?<span style={{color:"var(--mu)",fontWeight:400,fontSize:11}}> · Truck {truckOf(n).truck}</span>:null}</b><span style={{color:"var(--acc)",fontWeight:800}}>{fmt0(v.rev)}</span></div>
-          {cgrid(<>{kv("Loads",v.n)}{kv("Miles",Math.round(v.mi).toLocaleString())}{kv("RPM",v.mi?"$"+(v.rev/v.mi).toFixed(2):"—")}{kv("Fee",fmt(v.fb*fee/100))}{kv("Net",fmt(v.rev-v.fb*fee/100),"var(--green)")}</>)}
+          {cgrid(<>{kv("Loads",v.n)}{kv("Miles",Math.round(v.mi).toLocaleString())}{kv("RPM",v.mi?"$"+(v.rev/v.mi).toFixed(2):"—")}{kv("Fee",fmt(v.fb))}{kv("Net",fmt(v.rev-v.fb),"var(--green)")}</>)}
         </div>)}</div>:<div className="tw"><table><thead><tr><th>Driver</th><th>Truck</th><th>Loads</th><th>Miles (incl. DH)</th><th>Revenue</th><th>RPM</th><th>Dispatch Fee</th><th>Net</th></tr></thead>
           <tbody>{Object.entries(byDrv).sort((a,b)=>b[1].rev-a[1].rev).map(([n,v])=><tr key={n}>
             <td style={{fontWeight:700}}>{n}</td><td>{truckOf(n).truck||"—"}</td><td><span className="bdg bx">{v.n}</span></td>
             <td>{Math.round(v.mi).toLocaleString()}</td><td style={{color:"var(--acc)"}}>{fmt0(v.rev)}</td>
-            <td>{v.mi?"$"+(v.rev/v.mi).toFixed(2):"—"}</td><td>{fmt(v.fb*fee/100)}</td><td style={{fontWeight:700,color:"var(--green)"}}>{fmt(v.rev-v.fb*fee/100)}</td></tr>)}
+            <td>{v.mi?"$"+(v.rev/v.mi).toFixed(2):"—"}</td><td>{fmt(v.fb)}</td><td style={{fontWeight:700,color:"var(--green)"}}>{fmt(v.rev-v.fb)}</td></tr>)}
           <tr><td style={{fontWeight:800}}>Total</td><td></td><td>{pl.length}</td><td>{Math.round(mi).toLocaleString()}</td><td style={{fontWeight:700}}>{fmt0(rev)}</td><td>{mi?"$"+(rev/mi).toFixed(2):"—"}</td><td>{fmt(feeAmt)}</td><td style={{fontWeight:800,color:"var(--green)"}}>{fmt(rev-feeAmt)}</td></tr>
           </tbody></table></div>)}
         <div style={{fontSize:10,color:"var(--mu)",marginTop:10}}>Cancelled loads are not counted. Dispatch fee is an estimate at {fee}% of gross revenue; your invoices show the amounts actually billed.</div>
@@ -4842,7 +4885,7 @@ function CarrierPortal({onLogout}){
           <div style={{fontWeight:700,fontSize:13,marginTop:6}}>{(l.pickup||"").split(",").slice(0,2).join(",")} → {(l.delivery||"").split(",").slice(0,2).join(",")}</div>
           <div style={{fontSize:11,color:"var(--mu)",marginTop:2}}>{l.dlv||l.pu||"—"} · {l.driver}{l.broker?" · "+l.broker:""}</div>
           {cgrid(<>{kv("Revenue",fmt0(l.amount),"var(--green)")}{kv("Miles",l.tm?l.tm.toLocaleString():"—")}{kv("RPM",l.tm&&l.amount?"$"+(l.amount/l.tm).toFixed(2):"—")}</>)}
-          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginTop:10,gap:8,flexWrap:"wrap"}}>{docs(l)}<span style={{fontSize:11,color:"var(--mu)"}}>Fee {can?"—":(isFree(l)?<span className="bdg bg" style={{fontSize:10}}>Free</span>:fmt(l.amount*fee/100))}</span></div>
+          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginTop:10,gap:8,flexWrap:"wrap"}}>{docs(l)}<span style={{fontSize:11,color:"var(--mu)"}}>Fee {can?"—":(isFree(l)?<span className="bdg bg" style={{fontSize:10}}>Free</span>:fmt(lf(l))+" ("+lp(l)+"%)")}</span></div>
         </div>;})}</div>:<div className="tw"><table><thead><tr><th>Delivery</th><th>Load #</th><th>Driver</th><th>Route</th><th>Broker</th><th>Miles (incl. DH)</th><th>Revenue</th><th>RPM</th><th>Fee</th><th>Status</th><th>Documents</th></tr></thead>
           <tbody>{rows.map(l=>{const can=l.cancelled||l.st==="Cancelled";return<tr key={l.id} style={can?{opacity:.5}:null}>
             <td style={{fontSize:11}}>{l.dlv||l.pu||"—"}</td><td style={{fontFamily:"monospace",fontSize:11}}>{l.loadNum}{isFree(l)&&<span className="bdg bg" style={{marginLeft:6,fontSize:10,fontFamily:"inherit"}}>Free</span>}</td><td style={{fontWeight:600}}>{l.driver}</td>
@@ -4851,7 +4894,7 @@ function CarrierPortal({onLogout}){
             <td style={{fontSize:11}}>{l.tm?l.tm.toLocaleString():"—"}{parseFloat(l.dh)>0&&<div style={{fontSize:9,opacity:.75}}>{(parseFloat(l.miles)||0).toLocaleString()} + {parseFloat(l.dh).toLocaleString()} DH</div>}</td>
             <td style={{color:"var(--green)",fontWeight:700,textDecoration:can?"line-through":"none"}}>{fmt0(l.amount)}</td>
             <td style={{fontSize:11}}>{l.tm&&l.amount?"$"+(l.amount/l.tm).toFixed(2):"—"}</td>
-            <td style={{fontSize:11}}>{can?"—":(isFree(l)?<span className="bdg bg" style={{fontSize:10}}>Free</span>:fmt(l.amount*fee/100))}</td>
+            <td style={{fontSize:11}}>{can?"—":(isFree(l)?<span className="bdg bg" style={{fontSize:10}}>Free</span>:fmt(lf(l))+" ("+lp(l)+"%)")}</td>
             <td>{stBadge(can?"Cancelled":l.st)}</td><td>{docs(l)}</td></tr>;})}</tbody></table></div>)}
       </div></div>;
   }
