@@ -1759,7 +1759,7 @@ function ExModal({load,onClose,onSave,isAdmin,feeEdit=isAdmin,users,drivers,carr
 
 // ADD LOAD
 function AddLoad({ctx,setTab,Mob}){
-  const{loads,setLoads,carriers,drivers,sess,apiKey}=ctx;
+  const{loads,setLoads,carriers,drivers,sess}=ctx;
   const blank={loadNum:"",carrier:"",driver:"",pickup:"",delivery:"",pu:"",dlv:"",puTime:"",dlvTime:"",puType:"appt",puTimeEnd:"",dlvType:"appt",dlvTimeEnd:"",amount:"",miles:"",dh:"",factoring:"NO",status:"",dispatcher:sess.name,broker:"",brokerMC:"",brokerEmail:"",brokerPhone:"",notes:"",loadType:"Dry Van",poNote:"",pct:(sess.pct??3),rateCon:"",pod:""};
   const[f,sf]=useState(blank);
   const[warn,sw]=useState("");
@@ -1767,10 +1767,23 @@ function AddLoad({ctx,setTab,Mob}){
   const[aiLoad,sal]=useState(false);
   const[rcPrev,srcp]=useState([]);
   const[rcText,srt]=useState("");
+  const[rcDetails,setRcDetails]=useState([]);
+  const[rcUsage,setRcUsage]=useState(null);
+  const rcRequest=useRef(0),rcNotes=useRef("");
+  useEffect(()=>()=>{rcRequest.current++;},[]);
   const ts=nowTS();
   const cObj=carriers.find(c=>c.name===f.carrier);
   const drvs=cObj?drivers.filter(d=>d.carrier===f.carrier&&(!d.inactive||d.name===f.driver)):[];
   const isPO=f.loadType==="Power Only";
+  useEffect(()=>{
+    const name=(f.broker||"").toLowerCase().trim(),mc=(f.brokerMC||"").replace(/\D/g,"");
+    const hit=cObj?.bl?.find(b=>{
+      const bn=(typeof b==="string"?b:b.name||"").toLowerCase().trim();
+      const bmc=typeof b==="string"?"":String(b.mc||"").replace(/\D/g,"");
+      return (name.length>2&&bn.length>2&&(bn.includes(name)||name.includes(bn)))||(mc&&bmc&&mc===bmc);
+    });
+    sw(hit?'⛔ "'+(f.broker||f.brokerMC)+'" is BLACKLISTED for '+f.carrier+'!':"");
+  },[f.broker,f.brokerMC,f.carrier,cObj]);
   const set=(k,v)=>{
     if(k==="broker"&&f.carrier){const hit=cObj?.bl?.find(b=>{const bn=typeof b==="string"?b:(b.name||"");const bmc=typeof b==="string"?"":b.mc||"";return (bn.toLowerCase().includes(v.toLowerCase())&&v.length>2)||(bmc&&bmc===v.trim());});sw(hit?"⛔ \""+v+"\" is BLACKLISTED for "+f.carrier+"!":" ");}
     if(k==="carrier"){sw("");sf(x=>({...x,driver:"",[k]:v}));return;}
@@ -1780,246 +1793,98 @@ function AddLoad({ctx,setTab,Mob}){
   const eff=miles+dh,rpm=miles&&amt?(amt/miles).toFixed(2):null,effRpm=eff&&amt?(amt/eff).toFixed(2):null;
   const mn=f.loadType==="Reefer"?3:2,rpmOk=effRpm&&parseFloat(effRpm)>=mn;
 
-  const parseRateCon=(text)=>{
-    const tl=text.replace(/\r\n/g,'\n').replace(/[ \t]+/g,' ');
-    const find=(pats,def="")=>{for(const p of pats){const m=tl.match(p);if(m&&(m[1]||"").trim())return(m[1]||"").trim();}return def;};
-    const findNum=(pats)=>{for(const p of pats){const m=tl.match(p);if(m)return parseFloat((m[1]||"0").replace(/[$,]/g,""))||"";}return "";};
-    const fmtDate=(s)=>{if(!s)return"";let m=s.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);if(m)return m[3]+"-"+m[1].padStart(2,"0")+"-"+m[2].padStart(2,"0");m=s.match(/(\d{1,2})\/(\d{1,2})\/(\d{2})/);if(m)return"20"+m[3]+"-"+m[1].padStart(2,"0")+"-"+m[2].padStart(2,"0");return"";};
-    const isTQL=/TQL|TOTAL QUALITY/i.test(tl);
-    const isJRC=/JRC.LOGISTICS|JRC-LOGISTICS/i.test(tl);
-    const isGFL=/GREEN FREIGHT|greenfreightlog/i.test(tl);
-    const isROAR=/ROAR LOGISTICS/i.test(tl);
-    const isFTUSA=/FREEDOM TRANS/i.test(tl);
-
-    // ── LOAD NUMBER ───────────────────────────────────────────────────────────
-    let loadNum="";
-    if(isTQL) loadNum=find([/CONFIRMATION FOR PO#\s*([\d\w-]+)/i,/PO#\s*([\d\w-]+)/i]);
-    else if(isJRC) loadNum=find([/LEG\s*#\s*([\d\w-]+)/i,/LOAD\s*#\s*([\d\w-]+)/i]);
-    else if(isGFL) loadNum=find([/PRO\s*#\s*([\d]{4,6})/i]);
-    else if(isROAR) loadNum=find([/Shipment\s*#\s*([\d]+)/i]);
-    else if(isFTUSA) loadNum=find([/Load Confirmation\s+([\d]+)/i,/Order:\s*([\d]+)/i,/\b(0\d{6,7})\b/]);
-    else loadNum=find([/LEG\s*#\s*([\d\w-]+)/i,/PRO\s*#\s*([\d]{4,6})/i,/PO#\s*([\d\w-]+)/i,/LOAD\s*#\s*([\d\w-]+)/i,/Shipment\s*#\s*([\d]+)/i,/Order:\s*([\d]+)/i,/Reference\s*#\s*([\d\w-]+)/i]);
-
-    // ── AMOUNT ────────────────────────────────────────────────────────────────
-    let amount=findNum([
-      /Total Carrier Pay[:\s]+\$?([\d,]+\.?\d*)/i,
-      /TOTAL RATE\s+([\d,]+\.?\d*)/i,
-      /Agreed Amount[^$]*\$([\d,]+\.?\d*)/i,
-      /Total Pay[:\s]+\$\s*([\d,]+\.?\d*)/i,
-      /Total[:\s]+\$\s*([\d,]+\.?\d*)\s*USD/i,
-      /Total[:\s]+\$([\d,]+\.?\d*)/i,
-      /Carrier Freight Pay[:\s]+\$?([\d,]+\.?\d*)/i,
-    ]);
-    // Amount must be >= 100; scan all dollar amounts and take largest if needed
-    if(!amount||parseFloat(amount)<100){
-      const allAmts=[...(tl.matchAll(/\$([\d,]{3,}(?:\.\d{2})?)/g))].map(m=>parseFloat(m[1].replace(/,/g,""))).filter(x=>x>=100&&x<=99999).sort((a,b)=>b-a);
-      if(allAmts[0])amount=allAmts[0];
-    }
-
-    // ── MILES ─────────────────────────────────────────────────────────────────
-    const miles=findNum([/\bMiles[:\s]+([\d.]+)/i,/Shipment Miles\s+([\d.]+)/i,/Miles:\s+([\d.]+)/i]);
-
-    // ── BROKER ────────────────────────────────────────────────────────────────
-    let broker="";
-    if(isTQL)broker="Total Quality Logistics (TQL)";
-    else if(isJRC)broker="JRC Logistics";
-    else if(isGFL)broker="Green Freight Logistics LLC";
-    else if(isROAR)broker="ROAR Logistics";
-    else if(isFTUSA)broker="Freedom Trans USA, LLC";
-    else broker=find([/([A-Z][A-Za-z]+(?: [A-Z][A-Za-z]+)* (?:GLOBAL )?(?:LOGISTICS|TRANSPORT|FREIGHT|TRUCKING|CARRIERS)[A-Za-z ,.]*(?: LLC| INC| CORP| LTD)?)/i,/(TQL|Echo Global|Coyote|XPO|Arrive|Moonshot)/i]);
-
-    const brokerPhone=find([/\(678\) 207-0710/,/(\d{3}[-.\s]\d{3}[-.\s]\d{4}(?:\s*[xX]\d+)?)/]);
-    const brokerEmail=find([/([\w.+-]+@[\w-]+\.[a-zA-Z]{2,})/i]);
-    const brokerMC=find([/MC[:\s#\/]+(\d{5,7})/i,/MC#\s*([\d]+)/i]);
-
-    // ── PICKUP & DELIVERY ────────────────────────────────────────────────────
-    let pickup="",delivery="",puDateRaw="",dlvDateRaw="";
-    if(isTQL){
-      const puM=tl.match(/Pick-?up Location\s+([A-Za-z][A-Za-z\s,]+?)\s+(\d{1,2}\/\d{1,2}\/\d{4})/i);
-      if(puM){pickup=puM[1].trim();puDateRaw=puM[2];}
-      const dlM=tl.match(/Delivery Location\s+([A-Za-z][A-Za-z\s,]+?)\s+(\d{1,2}\/\d{1,2}\/\d{4})/i);
-      if(dlM){delivery=dlM[1].trim();dlvDateRaw=dlM[2];}
-    }else if(isJRC){
-      const cszPat=/([A-Z][a-zA-Z\s]+,\s*[A-Z]{2}\s+\d{5})/g;
-      const cities=[...tl.matchAll(cszPat)].map(m=>m[1].trim());
-      if(cities[0])pickup=cities[0];if(cities[1]&&cities[1]!==cities[0])delivery=cities[1];
-      const dates=[...tl.matchAll(/(\d{1,2}\/\d{1,2}\/\d{4})/g)].map(m=>m[1]);
-      if(dates[0])puDateRaw=dates[0];if(dates[1])dlvDateRaw=dates[1];
-    }else if(isGFL){
-      const pickM=tl.match(/PICK\s+\d+[\s\S]*?([A-Z][A-Z\s]+[A-Z]{2}\s+\d{5})\s*Appointment\s+(\d{2}\/\d{2}\/\d{2})/i);
-      if(pickM){pickup=pickM[1].trim();puDateRaw=pickM[2];}
-      const stopM=tl.match(/STOP\s+\d+[\s\S]*?([A-Z][A-Z\s]+[A-Z]{2}\s+\d{5})\s*Appointment\s+(\d{2}\/\d{2}\/\d{2})/i);
-      if(stopM){delivery=stopM[1].trim();dlvDateRaw=stopM[2];}
-    }else if(isFTUSA){
-      // Freedom Trans USA: "NATCHITOCHES LA 71457" and "SAN ANTONIO TX 78218" on PU1/SO2 lines
-      const puM=tl.match(/PU\s*1[\s\S]*?([A-Z]{3,}(?:\s+[A-Z]+)*\s+[A-Z]{2}\s+\d{5})/i);
-      if(puM)pickup=puM[1].trim();
-      const soM=tl.match(/SO\s*2[\s\S]*?([A-Z]{3,}(?:\s+[A-Z]+)*\s+[A-Z]{2}\s+\d{5})/i);
-      if(soM)delivery=soM[1].trim();
-      // Dates: "04/30/2026" style
-      const datesAll=[...tl.matchAll(/(\d{2}\/\d{2}\/\d{4})/g)].map(m=>m[1]);
-      if(datesAll[0])puDateRaw=datesAll[0];
-      const dlvCandidates=datesAll.filter(d=>d!==puDateRaw);
-      if(dlvCandidates[0])dlvDateRaw=dlvCandidates[0];
-    }else if(isROAR){
-      const puM=tl.match(/Pickup[\s\S]*?([A-Z][a-zA-Z\s]+,\s*[A-Z]{2},?\s*\d{5})[\s\S]*?Scheduled\s+(\d{1,2}\/\d{1,2}\/\d{2})/i);
-      if(puM){pickup=puM[1].trim();puDateRaw=puM[2];}
-      const dlM=tl.match(/Delivery[\s\S]*?([A-Z][a-zA-Z\s]+,\s*[A-Z]{2},?\s*\d{5})[\s\S]*?Scheduled\s+(\d{1,2}\/\d{1,2}\/\d{2})/i);
-      if(dlM){delivery=dlM[1].trim();dlvDateRaw=dlM[2];}
-    }
-    // Generic fallback for cities
-    if(!pickup||!delivery){
-      const mixed=[...tl.matchAll(/([A-Z][a-zA-Z\s]{2,20},\s*[A-Z]{2}(?:\s+\d{5})?)/g)].map(m=>m[1].trim()).filter(c=>c.length>5&&c.length<40&&!/^(CARRIER|DRIVER|BROKER|FLAT|LOAD|RATE|ROUTE|NOTE|PLEASE)/i.test(c));
-      const uniq=[...new Set(mixed)];
-      if(!pickup&&uniq[0])pickup=uniq[0];
-      if(!delivery){const last=uniq.filter(u=>u!==pickup).pop();if(last)delivery=last;}
-    }
-    // Generic date fallback
-    const allDates=[...tl.matchAll(/(\d{1,2}\/\d{1,2}\/(?:\d{4}|\d{2}))/g)].map(m=>m[1]);
-    if(!puDateRaw&&allDates[0])puDateRaw=allDates[0];
-    if(!dlvDateRaw){const d2=allDates.find((d,i)=>i>0&&d!==allDates[0]);if(d2)dlvDateRaw=d2;}
-
-    // ── LOAD TYPE ─────────────────────────────────────────────────────────────
-    const hasPO=/POWER\s*ONLY/i.test(tl);
-    const hasR=/\b(Reefer|Refrigerated|PO Reefer|Temperature Controlled|DAT.*reefer)\b/i.test(tl);
-    const hasF=/\bFlatbed\b/i.test(tl);
-    const loadType=hasPO?"Power Only":hasR?"Reefer":hasF?"Flatbed":"Dry Van";
-
-    // ── ZIP CODES ────────────────────────────────────────────────────────────
-    const allZips=[...tl.matchAll(/\b(\d{5})\b/g)].map(m=>m[1]);
-    const pickupZip=pickup?.match(/\b(\d{5})\b/)?.[1]||allZips[0]||"";
-    const deliveryZip=delivery?.match(/\b(\d{5})\b/)?.[1]||(allZips[1]!==pickupZip?allZips[1]:allZips[2])||"";
-
-    return{loadNum:loadNum.trim(),pickup:pickup.replace(/\s+/g," ").trim(),delivery:delivery.replace(/\s+/g," ").trim(),pu:fmtDate(puDateRaw),dlv:fmtDate(dlvDateRaw),puTime:"",dlvTime:"",amount,miles,broker,brokerMC,brokerEmail,brokerPhone,loadType,pickupZip,deliveryZip};
-  };
   const handleRateCon=async(e)=>{
-    const file=e.target.files[0];if(!file)return;
-    sal(true);srcp([]);srt("");
-    sf(x=>({...x,loadNum:"",pickup:"",delivery:"",pu:"",dlv:"",puTime:"",dlvTime:"",amount:"",miles:"",broker:"",brokerMC:"",brokerEmail:"",brokerPhone:"",loadType:"Dry Van",rateCon:"",driver:""}));
-    const reader=new FileReader();
-    reader.onload=async(ev)=>{
-      const dataUrl=ev.target.result;
-      // Set rateCon immediately so it saves even if Storage upload is slow/fails
+    const file=e.target.files?.[0];if(!file||aiLoad)return;
+    const ext=file.name.toLowerCase().split(".").pop();
+    const mime=({"pdf":"application/pdf","jpg":"image/jpeg","jpeg":"image/jpeg","png":"image/png","webp":"image/webp"})[ext]||file.type;
+    if(!["application/pdf","image/jpeg","image/png","image/webp"].includes(mime)){
+      srt("⚠️ Upload a PDF, JPEG, PNG, or WebP file.");e.target.value="";return;
+    }
+    if(file.size>10*1024*1024){srt("⚠️ Rate confirmations must be 10 MB or smaller.");e.target.value="";return;}
+    const requestId=++rcRequest.current,oldNotes=rcNotes.current;
+    const current=()=>requestId===rcRequest.current;
+    sal(true);srcp([]);srt("Reading full rate confirmation with OpenAI…");setRcDetails([]);setRcUsage(null);
+    sf(x=>({...x,loadNum:"",pickup:"",delivery:"",pickupZip:"",deliveryZip:"",pu:"",dlv:"",puType:"appt",dlvType:"appt",puTime:"",dlvTime:"",puTimeEnd:"",dlvTimeEnd:"",amount:"",miles:"",broker:"",brokerMC:"",brokerEmail:"",brokerPhone:"",loadType:"Dry Van",rateCon:"",driver:"",notes:oldNotes&&x.notes===oldNotes?"":x.notes}));
+    rcNotes.current="";
+    try {
+      let dataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error("The file could not be read."));reader.readAsDataURL(file);});
+      dataUrl="data:"+mime+";base64,"+String(dataUrl).split(",")[1];
+      if(!current())return;
+      // Preserve the existing rate-con attachment workflow.
       sf(x=>({...x,rateCon:dataUrl}));
-      // Upload to Storage in background — upgrades to URL when done
       uploadDoc(dataUrl,"rc/"+Date.now()+"_"+Math.random().toString(36).slice(2)).then(url=>{
-        if(url!==dataUrl)sf(x=>({...x,rateCon:url}));
-      });
-      const isPDFFile=file.type==="application/pdf"||file.name.toLowerCase().endsWith(".pdf");
-
-      // ── STEP 1: Render preview + extract text (PDF.js) ───────────────────────
-      let pageImgsLocal=[];let extractedText="";
-      try{
-        if(isPDFFile){
+        if(current()&&url!==dataUrl)sf(x=>({...x,rateCon:url}));
+      }).catch(()=>{});
+      // Preview is independent of extraction; OpenAI receives the original complete document.
+      const preview=async()=>{
+        try{
+          if(mime!=="application/pdf"){if(current())srcp([dataUrl]);return;}
           if(!window.pdfjsLib){
-            await new Promise((ok,fail)=>{const s=document.createElement("script");s.src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";s.onload=ok;s.onerror=fail;document.head.appendChild(s)});
+            await new Promise((ok,fail)=>{const script=document.createElement("script");script.src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";script.onload=ok;script.onerror=fail;document.head.appendChild(script);});
             window.pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
           }
-          const bytes=atob(dataUrl.split(",")[1]);
-          const arr=new Uint8Array(bytes.length);
-          for(let i=0;i<bytes.length;i++)arr[i]=bytes.charCodeAt(i);
+          const bytes=atob(dataUrl.split(",")[1]),arr=Uint8Array.from(bytes,c=>c.charCodeAt(0));
           const pdf=await window.pdfjsLib.getDocument({data:arr}).promise;
-          // Extract text from ALL pages — load data may be on page 4+ if page 1 is terms
-          for(let i=1;i<=pdf.numPages;i++){
-            const pg=await pdf.getPage(i);
-            try{
-              const tc=await pg.getTextContent({normalizeWhitespace:true});
-              const raw=tc.items.map(x=>x.str).join(" ");
-              const valid=(raw.match(/[a-zA-Z0-9$.,@\/#\-\s]/g)||[]).length;
-              if(raw.replace(/\s/g,"").length&&valid/raw.replace(/\s/g,"").length>0.4)extractedText+=raw+" ";
-            }catch{}
-            // Render up to 3 pages as images — scale 1.2 is enough for Claude to read text (~10x cheaper than scale 2.0)
-            if(i<=3){
-              const vp=pg.getViewport({scale:1.2});
-              const cv=document.createElement("canvas");cv.width=vp.width;cv.height=vp.height;
-              const cx=cv.getContext("2d");cx.fillStyle="#fff";cx.fillRect(0,0,cv.width,cv.height);
-              await pg.render({canvasContext:cx,viewport:vp}).promise;
-              pageImgsLocal.push(cv.toDataURL("image/jpeg",0.72));
-            }
+          const imgs=[];
+          for(let i=1;i<=Math.min(3,pdf.numPages);i++){
+            if(!current())return;
+            const pg=await pdf.getPage(i),vp=pg.getViewport({scale:1.2}),cv=document.createElement("canvas");
+            cv.width=vp.width;cv.height=vp.height;
+            const cx=cv.getContext("2d");cx.fillStyle="#fff";cx.fillRect(0,0,cv.width,cv.height);
+            await pg.render({canvasContext:cx,viewport:vp}).promise;
+            imgs.push(cv.toDataURL("image/jpeg",0.75));
+            if(current())srcp([...imgs]);
           }
-          srcp(pageImgsLocal);
-        }else{
-          srcp([dataUrl]);
+        }catch(err){console.warn("Rate con preview could not render:",err.message);if(current())srcp([]);}
+      };
+      void preview();
+      if(location.protocol==="file:")throw new Error("AI reading works on dispatch.vesselsolutions.io, not from a file opened on your computer");
+      if(!_auth?.access_token)throw new Error("Sign in again to use AI extraction.");
+      const res=await fetch(SB+"/functions/v1/parse-rate-con",{
+        method:"POST",headers:{apikey:SK,Authorization:"Bearer "+_auth.access_token,"Content-Type":"application/json"},
+        body:JSON.stringify({filename:file.name,fileData:dataUrl}),signal:AbortSignal.timeout(110000)
+      }).catch(er=>{throw new Error(er.name==="TimeoutError"?"Reading took too long":"Could not reach the AI reader, check your internet");});
+      const data=await res.json().catch(()=>({}));
+      if(!res.ok||!data.fields)throw new Error(data.error||data.message||("Parser returned "+res.status));
+      if(!current())return;
+      const p=data.fields,valid=(v)=>v!==null&&v!==undefined&&v!=="";
+      // Driver on the rate con: only a driver of the chosen carrier is selected. Otherwise the dispatcher picks.
+      const nm=v=>String(v||"").toUpperCase().replace(/[^A-Z0-9]+/g," ").trim();
+      const drvHit=cObj&&p.driver?drivers.find(d=>_cName(d.carrier)===_cName(cObj.name)&&!d.inactive&&nm(d.name)===nm(p.driver)):null;
+      const autoNotes=[["Pickup",p.pickupAddress],["Delivery",p.deliveryAddress],["Commodity",p.commodity],["Weight",p.weight],["Temperature",p.temperature],["Instructions",p.instructions]].filter(([,v])=>valid(v)).map(([k,v])=>k+": "+v).join("\n");
+      rcNotes.current=autoNotes;
+      // Do not invent missing fields; retain anything the dispatcher entered while reading.
+      sf(x=>{
+        const next={...x};
+        const direct=["loadNum","pickup","delivery","pickupZip","deliveryZip","puTime","dlvTime","puTimeEnd","dlvTimeEnd","amount","miles","broker","brokerMC","brokerEmail","brokerPhone"];
+        for(const k of direct){if(!valid(x[k])&&valid(p[k]))next[k]=p[k];}
+        if(!x.driver&&p.driver){if(drvHit)next.driver=drvHit.name;else if(!x.carrier)next.driver=p.driver;}
+        if(!x.notes&&autoNotes)next.notes=autoNotes;
+        if(!x.pu&&p.puDate)next.pu=p.puDate;
+        if(!x.dlv&&p.dlvDate)next.dlv=p.dlvDate;
+        if(x.loadType==="Dry Van"&&["Dry Van","Reefer","Power Only","Flatbed"].includes(p.loadType))next.loadType=p.loadType;
+        for(const k of ["pu","dlv"]){
+          const t=p[k+"Type"];
+          if(x[k+"Type"]==="appt"&&!x[k+"Time"]&&["appt","fcfs","24h"].includes(t)){
+            next[k+"Type"]=t;
+            if(t!=="fcfs")next[k+"TimeEnd"]="";
+            if(t==="24h")next[k+"Time"]="";
+          }
         }
-      }catch(prevErr){console.warn("Preview error:",prevErr.message);}
-
-      if(!apiKey){srt("⚠️ No API key set — paste your Claude API key in the sidebar to enable AI extraction.");sal(false);return;}
-
-      // ── STEP 2: LOCAL parse — free, instant, no API cost ─────────────────────
-      if(extractedText.length>80){
-        const local=parseRateCon(extractedText);
-        // Skip Claude if we got loadNum + amount, OR if we got loadNum + pickup (dispatcher fills amount)
-        if(local.loadNum&&(local.amount>=100||local.pickup)){
-          const filled=[local.loadNum,local.pickup,local.delivery,local.pu,local.broker].filter(Boolean).length;
-          sf(x=>({...x,
-            loadNum:local.loadNum||x.loadNum,pickup:local.pickup||x.pickup,delivery:local.delivery||x.delivery,
-            pu:local.pu||x.pu,dlv:local.dlv||x.dlv,puTime:local.puTime||x.puTime,dlvTime:local.dlvTime||x.dlvTime,
-            amount:local.amount>=100?local.amount:x.amount,miles:local.miles||x.miles,
-            broker:local.broker||x.broker,brokerMC:local.brokerMC||x.brokerMC,
-            brokerEmail:local.brokerEmail||x.brokerEmail,brokerPhone:local.brokerPhone||x.brokerPhone,
-            loadType:local.loadType||x.loadType,pickupZip:local.pickupZip||x.pickupZip,deliveryZip:local.deliveryZip||x.deliveryZip,
-          }));
-          srt("✅ Extracted "+filled+" fields locally (no API cost). Review & confirm.");
-          sal(false);return;
-        }
-      }
-
-      // ── STEP 3: Claude API fallback — sends images + FULL extracted text ──────
-      try{
-        const mediaType=isPDFFile?"application/pdf":(dataUrl.match(/:(.*?);/)?.[1]||"image/jpeg");
-        const imgBlocks=pageImgsLocal.length>0
-          ?pageImgsLocal.map(img=>({type:"image",source:{type:"base64",media_type:"image/jpeg",data:img.split(",")[1]}}))
-          :[{type:isPDFFile?"document":"image",source:{type:"base64",media_type:mediaType,data:dataUrl.split(",")[1]}}];
-        // Send extracted text capped at 8000 chars — covers all pages of any normal rate con
-        const textSection=extractedText.length>80?"Full extracted text from all pages:\n"+extractedText.slice(0,8000):"";
-        const prompt=`You are a freight dispatching assistant reading a Rate Confirmation document.
-Filename: ${file.name}
-${textSection}
-
-Look at the images AND the extracted text above. The actual load data (load number, amount, pickup, delivery) may be on a later page — page 1 is often just carrier terms.
-Extract every field and return ONLY a valid JSON object — no markdown, no explanation.
-Fields: loadNum (CRITICAL — check all pages), broker, brokerMC, brokerEmail, brokerPhone, pickup, pickupZip, delivery, deliveryZip, puDate (YYYY-MM-DD), dlvDate (YYYY-MM-DD), puTime (HH:MM), dlvTime (HH:MM), puType ("appt" if one appointment time, "fcfs" if a time window / first come first served, "24h" if open 24 hours), puTimeEnd (HH:MM, end of FCFS window), dlvType, dlvTimeEnd, amount (number 100-99999, NEVER 0), miles, loadType (Dry Van/Reefer/Flatbed/Power Only), driver, commodity, weight, temperature.
-Return ONLY the JSON object.`;
-        const res=await fetch("https://api.anthropic.com/v1/messages",{
-          method:"POST",
-          headers:{"Content-Type":"application/json","anthropic-dangerous-direct-browser-access":"true","x-api-key":apiKey,"anthropic-version":"2023-06-01"},
-          body:JSON.stringify({model:"claude-haiku-4-5-20251001",max_tokens:1500,messages:[{role:"user",content:[...imgBlocks,{type:"text",text:prompt}]}]})
-        });
-        const d2=await res.json();
-        if(d2.error){throw new Error(d2.error.message||"API error");}
-        const rawTxt=d2.content?.find(x=>x.type==="text")?.text||"{}";
-        let p={};
-        try{
-          const clean=rawTxt.replace(/^```json\s*/,"").replace(/```\s*$/,"").trim();
-          const openB=(clean.match(/\{/g)||[]).length,closeB=(clean.match(/\}/g)||[]).length;
-          p=JSON.parse(openB>closeB?clean+"}".repeat(openB-closeB):clean);
-        }catch{
-          const grab=(key,fb="")=>{const m=rawTxt.match(new RegExp('"'+key+'"\\s*:\\s*"([^"]*)"'));return m?m[1]:fb;};
-          const grabN=(key)=>{const m=rawTxt.match(new RegExp('"'+key+'"\\s*:\\s*([\\d.]+)'));return m?parseFloat(m[1]):0;};
-          p={loadNum:grab("loadNum"),broker:grab("broker"),pickup:grab("pickup"),delivery:grab("delivery"),puDate:grab("puDate"),dlvDate:grab("dlvDate"),amount:grabN("amount"),miles:grabN("miles"),loadType:grab("loadType","Dry Van"),brokerMC:grab("brokerMC"),brokerEmail:grab("brokerEmail"),brokerPhone:grab("brokerPhone"),driver:grab("driver")};
-        }
-        const filledKeys=Object.keys(p).filter(k=>p[k]&&p[k]!==0);
-        if(p.loadNum||p.amount>=100){
-          sf(x=>({...x,
-            loadNum:p.loadNum||x.loadNum,pickup:p.pickup||x.pickup,delivery:p.delivery||x.delivery,
-            pu:p.puDate||x.pu,dlv:p.dlvDate||x.dlv,puTime:p.puTime||x.puTime,dlvTime:p.dlvTime||x.dlvTime,
-            ...(["appt","fcfs","24h"].includes(p.puType)?{puType:p.puType,puTimeEnd:p.puType==="fcfs"?(p.puTimeEnd||""):""}:{}),
-            ...(["appt","fcfs","24h"].includes(p.dlvType)?{dlvType:p.dlvType,dlvTimeEnd:p.dlvType==="fcfs"?(p.dlvTimeEnd||""):""}:{}),
-            amount:p.amount>=100?p.amount:x.amount,miles:p.miles||x.miles,
-            broker:p.broker||x.broker,brokerMC:p.brokerMC||x.brokerMC,
-            brokerEmail:p.brokerEmail||x.brokerEmail,brokerPhone:p.brokerPhone||x.brokerPhone,
-            loadType:p.loadType||x.loadType,driver:p.driver||x.driver,
-          }));
-          srt("✅ AI extracted "+filledKeys.length+" fields (image read). Review & confirm.");
-        }else{
-          srt("⚠️ AI returned limited data — fill remaining fields from preview.");
-        }
-      }catch(apiErr){
-        srt("⚠️ API error: "+apiErr.message+". Fill fields manually from the preview.");
-      }
-      sal(false);
-    };
-    reader.readAsDataURL(file);
+        return next;
+      });
+      let extracted=Object.entries(p).filter(([k,v])=>k!=="warnings"&&valid(v)).length;
+      let review=Array.isArray(p.warnings)?p.warnings:[];
+      if(!p.loadType)review=[...review,"Equipment was not detected; verify the default Dry Van selection."];
+      if(!p.puType&&p.puTime)review=[...review,"Verify pickup scheduling type."];
+      if(!p.dlvType&&p.dlvTime)review=[...review,"Verify delivery scheduling type."];
+      if(p.driver&&!drvHit)review=[...review,"Driver on the rate con: "+p.driver+". Pick the driver from the list."];
+      const details=[["Pickup address",p.pickupAddress],["Delivery address",p.deliveryAddress],["Commodity",p.commodity],["Weight",p.weight],["Temperature",p.temperature],["Instructions",p.instructions]].filter(([,v])=>valid(v));
+      setRcDetails([...details,...review.map(v=>["Review",v])]);
+      setRcUsage(data.usage||null);
+      srt(extracted?"✅ OpenAI extracted "+extracted+" fields. Verify dates, times, locations and rate before booking.":"⚠️ No usable fields found. Fill the form manually.");
+    }catch(err){if(current())srt("⚠️ "+err.message+" — review the preview and fill the form manually.");}
+    finally {if(current())sal(false);e.target.value="";}
   };
 
   const submit=()=>{
@@ -2028,7 +1893,7 @@ Return ONLY the JSON object.`;
     // Save doc to separate key — survives Supabase sync wipes
     if(f.rateCon&&f.rateCon.length>5){saveDoc(newId,"rc",f.rateCon);syncDocUrl(newId,"rc",f.rateCon);}
     setLoads([...loads,{...f,id:newId,ts,date:ts.slice(0,10),amount:amt,miles:miles||null,dh,exNote:"",cancelled:false,pct:(()=>{const du=(ctx.users||[]).find(x=>!x.inactive&&_cName(x.name)===_cName(f.dispatcher));return du?((du.id===1||du.id===2)?0:(du.pct??3)):(sess.pct??3);})()}]);
-    so(true);sf(blank);srcp([]);srt("");setTimeout(()=>so(false),3000);
+    rcRequest.current++;so(true);sf(blank);srcp([]);srt("");setRcDetails([]);setRcUsage(null);rcNotes.current="";setTimeout(()=>so(false),3000);
   };
 
   return(<>
@@ -2043,13 +1908,17 @@ Return ONLY the JSON object.`;
           <div className="card" style={{borderColor:"rgba(240,165,0,.35)",padding:12}}>
             <div style={{fontSize:10,fontWeight:700,color:"var(--acc)",marginBottom:8}}>📄 RATE CON PREVIEW</div>
             <div className="uzone" style={{padding:12,marginBottom:8}}>
-              <input type="file" accept="application/pdf,image/*" onChange={handleRateCon}/>
-              {aiLoad?<div style={{fontSize:12,color:"var(--acc)"}}>⏳ Rendering...</div>
+              <input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" onChange={handleRateCon} disabled={aiLoad}/>
+              {aiLoad?<div style={{fontSize:12,color:"var(--acc)"}}>⏳ Reading rate confirmation…</div>
               :<><div style={{fontSize:20,marginBottom:2}}>📄</div>
               <div style={{fontSize:12,fontWeight:600}}>Upload Rate Confirmation</div>
-              <div style={{fontSize:10,color:"var(--mu)",marginTop:2}}>PDF renders here — read & fill form →</div></>}
+              <div style={{fontSize:10,color:"var(--mu)",marginTop:2}}>PDF / image — AI automatically fills form →</div></>}
             </div>
             {rcText&&<div style={{fontSize:10,padding:"5px 8px",borderRadius:5,marginBottom:8,background:"var(--sf)",color:rcText.startsWith("✅")?"var(--green)":"var(--mu)"}}>{rcText}</div>}
+            {rcUsage&&<div style={{fontSize:10,color:"var(--mu)",marginBottom:8}}>OpenAI estimated cost: ${Number(rcUsage.estimatedCostUSD||0).toFixed(4)}</div>}
+            {rcDetails.length>0&&<div style={{border:"1px solid var(--b)",borderRadius:6,padding:8,marginBottom:8,maxHeight:230,overflowY:"auto"}}>
+              {rcDetails.map(([label,value],i)=><div key={i} style={{fontSize:11,marginBottom:5,whiteSpace:"normal",overflowWrap:"anywhere",color:label==="Review"?"var(--amb)":"var(--tx)"}}><strong>{label}: </strong>{value}</div>)}
+            </div>}
             {rcPrev.length>0&&<div style={{borderRadius:6,border:"1px solid var(--b)",overflow:"hidden",maxHeight:580,overflowY:"auto"}}>
               {rcPrev.map((img,i)=><img key={i} src={img} alt={"p"+(i+1)} style={{width:"100%",display:"block",borderBottom:i<rcPrev.length-1?"1px solid var(--b)":"none"}}/>)}
             </div>}
@@ -2098,7 +1967,7 @@ Return ONLY the JSON object.`;
           </div>}
           <div style={{display:"flex",gap:10,justifyContent:"flex-end"}}>
             <button className="btn btn-s" onClick={()=>setTab("loads")}>Cancel</button>
-            <button className="btn btn-p" onClick={submit}>Book Load →</button>
+            <button className="btn btn-p" disabled={aiLoad} onClick={submit}>Book Load →</button>
           </div>
         </div>
       </div>
